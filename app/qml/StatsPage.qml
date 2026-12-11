@@ -25,7 +25,7 @@ Page {
         Label {
             width: Math.min(page.width - 96, 300)
             wrapMode: Text.WordWrap
-            text: "Zetamac scores and solved / review marks will be erased. "
+            text: "All game scores and solved / review marks will be erased. "
                   + "Stars, notes and highlights are kept."
         }
     }
@@ -64,6 +64,41 @@ Page {
                 visible: page.hasZetamac
                 series: { StatsStore.revision; return [{ values: StatsStore.recentScores("zetamac", 30), color: Theme.accent }] }
             }
+        }
+
+        ScoreSection {
+            title: "80 in 8"
+            entries: [{ key: "eighty", name: "Negative marking", color: Theme.accent },
+                      { key: "eighty-nopenalty", name: "No penalty", color: Theme.blue }]
+        }
+        ScoreSection {
+            title: "Number sequences"
+            entries: [{ key: "sequences", name: "", color: Theme.accent }]
+        }
+        ScoreSection {
+            title: "Probability & EV"
+            entries: [{ key: "probability", name: "", color: Theme.accent }]
+        }
+        ScoreSection {
+            title: "Market making (P&L)"
+            entries: [{ key: "market", name: "", color: Theme.accent }]
+            format: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(Math.abs(v) % 1 === 0 ? 0 : 1)
+            formatAverage: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1)
+        }
+        ScoreSection {
+            title: "ETF arbitrage (P&L)"
+            entries: [{ key: "etf", name: "", color: Theme.blue }]
+            format: (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(0)
+            formatAverage: (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(0)
+        }
+        ScoreSection {
+            title: "Balloon Risk"
+            entries: [{ key: "balloons-hidden", name: "", color: Theme.accent }]
+        }
+        ScoreSection {
+            title: "Memory"
+            entries: [{ key: "memory-grid", name: "Grid", color: Theme.accent },
+                      { key: "memory-digits", name: "Digit span", color: Theme.blue }]
         }
 
         SectionCard {

@@ -8,6 +8,14 @@ Page {
     title: "QuantPrep"
     background: Rectangle { color: Theme.background }
 
+    component SectionLabel: Label {
+        Layout.topMargin: 8
+        color: Theme.textMuted
+        font.pixelSize: 12
+        font.bold: true
+        font.letterSpacing: 1.2
+    }
+
     function open(name) {
         page.StackView.view.push(Qt.resolvedUrl(name + ".qml"))
     }
@@ -17,20 +25,13 @@ Page {
 
         Label {
             Layout.fillWidth: true
-            text: "Speed arithmetic, poker and interview questions for quant trading prep."
+            text: "Mental maths, probability, trading games and interview questions for quant trading prep."
             color: Theme.textMuted
             font.pixelSize: 14
             wrapMode: Text.WordWrap
         }
 
-        Label {
-            Layout.topMargin: 8
-            text: "PRACTICE"
-            color: Theme.textMuted
-            font.pixelSize: 12
-            font.bold: true
-            font.letterSpacing: 1.2
-        }
+        SectionLabel { text: "MENTAL MATHS" }
 
         GameCard {
             title: "Zetamac Arithmetic"
@@ -49,6 +50,99 @@ Page {
         }
 
         GameCard {
+            title: "80 in 8"
+            tag: "TEST"
+            glyph: "80"
+            tint: Theme.orange
+            subtitle: "80 hard mental-maths questions in 8 minutes: decimals, fractions, percentages, "
+                      + "multi-step sums. A new random paper every time."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("eighty")
+                       ? "Best: " + StatsStore.best("eighty").toFixed(0) + " / 80  ·  Avg (last 10): "
+                         + StatsStore.average("eighty", 10).toFixed(1)
+                       : ""
+            }
+            onClicked: page.open("EightyPage")
+        }
+
+        GameCard {
+            title: "Number Sequences"
+            tag: "TEST"
+            glyph: "1 2 ?"
+            tint: Theme.blue
+            subtitle: "20 next-term puzzles in 10 minutes: second differences, interleaving, recurrences."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("sequences") ? "Best: " + StatsStore.best("sequences").toFixed(0) + " / 20" : ""
+            }
+            onClicked: page.StackView.view.push(Qt.resolvedUrl("QuizPage.qml"), { kind: "sequences" })
+        }
+
+        SectionLabel { text: "PROBABILITY & RISK" }
+
+        GameCard {
+            title: "Probability & EV"
+            tag: "ESTIMATE"
+            glyph: "%"
+            tint: Theme.warning
+            subtitle: "Mid-to-hard probability and expected-value questions with messy answers to estimate."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("probability") ? "Best: " + StatsStore.best("probability").toFixed(0) + " / 24" : ""
+            }
+            onClicked: page.StackView.view.push(Qt.resolvedUrl("QuizPage.qml"), { kind: "probability" })
+        }
+
+        GameCard {
+            title: "Balloon Risk"
+            tag: "RISK"
+            glyph: "◉"
+            tint: Theme.danger
+            subtitle: "Pump ten balloons for points and bank before they pop. "
+                      + "Four colours, each with its own secret pop chance."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("balloons-hidden")
+                       ? "Best: " + StatsStore.best("balloons-hidden").toFixed(0) : ""
+            }
+            onClicked: page.open("BalloonPage")
+        }
+
+        SectionLabel { text: "TRADING" }
+
+        GameCard {
+            title: "Market Making"
+            tag: "INTERVIEW"
+            glyph: "⇅"
+            tint: Theme.accent
+            subtitle: "Quote a bid and ask on a hidden sum of dice or cards as it is revealed. "
+                      + "A sharp trader picks you off; customers pay your spread."
+            stat: {
+                StatsStore.revision
+                if (!StatsStore.hasScores("market"))
+                    return ""
+                const b = StatsStore.best("market"), a = StatsStore.average("market", 10)
+                return "Best P&L: " + (b >= 0 ? "+" : "") + b.toFixed(1) + "  ·  Avg: " + (a >= 0 ? "+" : "") + a.toFixed(1)
+            }
+            onClicked: page.open("MarketPage")
+        }
+
+        GameCard {
+            title: "ETF Arbitrage"
+            tag: "SIMULATION"
+            glyph: "≈"
+            tint: Theme.blue
+            subtitle: "Two minutes of live quotes. Trade the ETF against its three stocks when it lags, "
+                      + "and keep your delta hedged."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("etf") ? "Best P&L: $" + StatsStore.best("etf").toFixed(0) : ""
+            }
+            onClicked: page.open("EtfPage")
+        }
+
+        GameCard {
             title: "Hold'em Lab"
             tag: "POKER"
             glyph: "♠"
@@ -63,14 +157,27 @@ Page {
             onClicked: page.open("PokerHomePage")
         }
 
-        Label {
-            Layout.topMargin: 8
-            text: "STUDY"
-            color: Theme.textMuted
-            font.pixelSize: 12
-            font.bold: true
-            font.letterSpacing: 1.2
+        SectionLabel { text: "GAMES" }
+
+        GameCard {
+            title: "Memory"
+            tag: "ASSESSMENT"
+            glyph: "▦"
+            tint: Theme.orange
+            subtitle: "Remember lit squares on a grid, or a growing string of digits. Three lives."
+            stat: {
+                StatsStore.revision
+                const parts = []
+                if (StatsStore.hasScores("memory-grid"))
+                    parts.push("Grid best: " + StatsStore.best("memory-grid").toFixed(0))
+                if (StatsStore.hasScores("memory-digits"))
+                    parts.push("Digits best: " + StatsStore.best("memory-digits").toFixed(0))
+                return parts.join("  ·  ")
+            }
+            onClicked: page.open("MemoryPage")
         }
+
+        SectionLabel { text: "STUDY" }
 
         GameCard {
             title: "Question Bank"
@@ -79,7 +186,7 @@ Page {
             subtitle: QuestionBank.totalCount === 0
                       ? "Empty. Add your own brainteasers, probability and interview questions."
                       : QuestionBank.totalCount + (QuestionBank.totalCount === 1 ? " question" : " questions")
-                        + ". Highlight, take notes, star favourites."
+                        + ". Highlight, take notes and photos, star favourites."
             stat: QuestionBank.totalCount === 0 ? ""
                   : QuestionBank.solvedCount + " solved  ·  " + QuestionBank.reviewCount + " to review  ·  "
                     + QuestionBank.starredCount + " starred"
@@ -89,7 +196,7 @@ Page {
             title: "Progress"
             glyph: "↗"
             tint: Theme.blue
-            subtitle: "Zetamac personal bests, averages and score history, plus question-bank progress."
+            subtitle: "Personal bests, averages and score history for every game, plus question-bank progress."
             onClicked: page.open("StatsPage")
         }
     }

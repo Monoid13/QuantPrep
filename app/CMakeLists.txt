@@ -1,4 +1,6 @@
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+# Optional: with Qt Multimedia the question bank can take photos with the camera.
+find_package(Qt6 6.6 QUIET COMPONENTS Multimedia)
 
 qt_standard_project_setup()
 
@@ -43,7 +45,19 @@ set(QUANTPREP_QML_FILES
     qml/PokerHandPage.qml
     qml/PokerSettingsPage.qml
     qml/PokerRangesPage.qml
+    qml/BalloonPage.qml
+    qml/EightyPage.qml
+    qml/AnswerKeypad.qml
+    qml/QuizPage.qml
+    qml/MarketPage.qml
+    qml/EtfPage.qml
+    qml/MemoryPage.qml
+    qml/PhotoViewerPage.qml
+    qml/ScoreSection.qml
 )
+if(Qt6Multimedia_FOUND)
+    list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
+endif()
 
 # Serve every QML file from the module root so the module and the files'
 # own directory are the same import scope.
@@ -74,7 +88,20 @@ qt_add_qml_module(QuantPrep
         src/pokerdata.h src/pokerdata.cpp
         src/pokergame.h src/pokergame.cpp
         src/pokerdrill.h src/pokerdrill.cpp
+        src/balloongame.h src/balloongame.cpp
+        src/eightygame.h src/eightygame.cpp
+        src/quizgame.h src/quizgame.cpp
+        src/marketmaker.h src/marketmaker.cpp
+        src/etftrader.h src/etftrader.cpp
 )
+
+if(Qt6Multimedia_FOUND)
+    target_link_libraries(QuantPrep PRIVATE Qt6::Multimedia)
+    target_compile_definitions(QuantPrep PRIVATE QUANTPREP_HAS_CAMERA)
+    if(ANDROID AND COMMAND qt_add_android_permission)
+        qt_add_android_permission(QuantPrep NAME android.permission.CAMERA)
+    endif()
+endif()
 
 target_include_directories(QuantPrep PRIVATE src)
 target_compile_definitions(QuantPrep PRIVATE QUANTPREP_VERSION="${PROJECT_VERSION}")
@@ -112,7 +139,12 @@ if(IOS)
     set_source_files_properties(ios/Assets.xcassets PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(QuantPrep PROPERTIES
         XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
-        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2")
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+        # Usage descriptions for the camera and photo library (question-bank photos). Xcode merges these
+        # into the Info.plist that Qt generates.
+        XCODE_ATTRIBUTE_GENERATE_INFOPLIST_FILE YES
+        XCODE_ATTRIBUTE_INFOPLIST_KEY_NSCameraUsageDescription "Take photos of your working and answers for the question bank."
+        XCODE_ATTRIBUTE_INFOPLIST_KEY_NSPhotoLibraryUsageDescription "Add photos of your working and answers to the question bank.")
 endif()
 
 # Android packages the app with the apk target instead (there it is a shared library).

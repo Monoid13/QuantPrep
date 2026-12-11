@@ -4,10 +4,22 @@ add_library(quantcore STATIC
     include/quantcore/arithmetic.hpp
     include/quantcore/answer_check.hpp
     include/quantcore/highlights.hpp
+    include/quantcore/balloon.hpp
+    include/quantcore/eighty.hpp
+    include/quantcore/sequences.hpp
+    include/quantcore/probability.hpp
+    include/quantcore/market.hpp
+    include/quantcore/etfsim.hpp
     src/rational.cpp
     src/arithmetic.cpp
     src/answer_check.cpp
     src/highlights.cpp
+    src/balloon.cpp
+    src/eighty.cpp
+    src/sequences.cpp
+    src/probability.cpp
+    src/market.cpp
+    src/etfsim.cpp
 )
 
 target_include_directories(quantcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

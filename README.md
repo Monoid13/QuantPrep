@@ -9,6 +9,45 @@ It runs on Android and iOS, and on desktop for development.
 with configurable operand ranges and duration. There is no submit button: the next problem appears as soon as you
 type the right answer. Results show your average time per operation and your slowest problems.
 
+**80 in 8.** A hard mental-maths paper in the style of trading-firm numerical tests: 80 questions in 8 minutes,
+no calculator, no going back. Every attempt is a new random paper with ten questions from each topic: two-digit
+multiplication, decimal products, division with decimals, adding and subtracting decimals, percentages, fractions,
+multi-step sums (some with negative answers) and squares. Answers are typed exactly; skip what you can't do
+quickly, because with negative marking on (the default) a wrong answer costs a point. Results break the paper down by
+topic and list every wrong or skipped question with its answer.
+
+**Number Sequences.** 20 next-term puzzles in 10 minutes, randomly generated: second differences, interleaved
+sequences, Fibonacci-style recurrences, alternating operations, shifted squares and cubes, differences that are
+primes or double each time. Results show each rule.
+
+**Probability & EV.** 12 mid-to-hard questions in 8 minutes, with fresh numbers each time: at least one six in n
+rolls, coupon collector, birthday problem, Bayes with a medical test, reroll games, gambler's ruin, Kelly betting,
+coin-pattern waiting times, dice totals and normal approximations. Many answers are messy and meant to be
+estimated: a close answer scores 2 and a rough one 1. Every answer comes with the working.
+
+**Market Making.** The trading-interview game. Quote a bid and an ask on a hidden total (the sum of some dice, or
+of cards dealt from a deck), within a maximum width. Each round a sharp trader who knows the next item picks off
+bad quotes, customers trade on your spread, and one more item is revealed. Your position settles at the true total.
+Results show every quote against the fair value at the time.
+
+**ETF Arbitrage.** A two-minute live simulation: three stocks and an ETF holding one share of each. When a stock
+jumps the ETF's quote lags, so it can be bought below (or sold above) the stocks it holds. Trade both sides, keep
+your delta (exposure to each stock) flat, and everything is closed out at the market at the end. An optional aid
+shows the basket price.
+
+**Memory.** Remember squares lit on a grid, or digits flashed one at a time. Each success makes the next round
+longer; three mistakes end the game.
+
+**Balloon Risk.** A risk-taking game like the ones in trading-firm assessments. Pump ten balloons for points and
+bank before they pop: a popped balloon loses everything in it. A balloon starts at size 0 and every pump adds 1
+to its size, which is its points. Each balloon is one of four colours, and every game draws new pop chances
+per pump between 10% and 50% for each colour separately, so any colour can be the safest.
+
+- **Secret odds:** the pop chances are not shown. Estimate them from the pops you see; the game keeps a running
+  tally per colour.
+- **Results** separate luck from skill: the expected value of your stopping decisions against the optimal plan,
+  balloon by balloon, with the rule behind it (keep pumping while the pumps in the balloon are fewer than (1 − p) / p).
+
 **Question Bank.** Your own interview questions, with answers, hints and worked solutions. It starts empty: add
 questions on the device, import them as JSON, or bundle them in `app/data/questions.json`.
 
@@ -16,6 +55,8 @@ questions on the device, import them as JSON, or bundle them in `app/data/questi
   remove it. Tap ✎ for the highlighter pen: drag straight across the text to paint, or choose Erase. Works with touch
   on Android and iOS and with the mouse on desktop.
 - **Notes and stars.** Keep your working for each question, and star questions to find them later.
+- **Photos.** Take a photo of your working or the answer with the camera, or add one from your photo library.
+  Photos are stored on the device with the question; tap one to view it full screen and zoom.
 - **Answer checking.** Answers match by value, so `1/6`, `2/12`, `0.167` and `16.7%` are all accepted. Answers rounded
   to fewer than three significant figures are reported as close.
 - **Filters.** Search by text, tags or your notes, and filter by category, difficulty, status, starred, or
@@ -35,7 +76,7 @@ use public information.
 
 The poker engine comes from the Hold'em Lab project and lives in `poker/` as a plain C++17 library.
 
-**Progress.** Zetamac personal bests, averages and score history, plus question-bank progress by category.
+**Progress.** Personal bests, averages and score history, plus question-bank progress by category.
 
 ## Screen sizes
 
@@ -68,6 +109,8 @@ settings persistence and the UI.
 ## Building
 
 You need Qt 6.4 or later with the Qt Quick, Qt Quick Controls and Qt Qml modules, plus CMake 3.21 or later.
+Qt Multimedia (6.6 or later) is optional: with it, the question bank can take photos with the camera; without
+it, photos can still be added from the photo library.
 
 ### Desktop (for development)
 

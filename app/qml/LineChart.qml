@@ -11,6 +11,8 @@ Canvas {
     onSeriesChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
+    // A canvas does not paint while hidden, so data that arrived meanwhile is drawn on showing.
+    onVisibleChanged: if (visible) requestPaint()
 
     onPaint: {
         const ctx = getContext("2d")
