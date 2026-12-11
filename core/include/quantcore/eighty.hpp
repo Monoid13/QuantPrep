@@ -8,9 +8,9 @@
 
 namespace qp {
 
-// A hard mental-maths paper in the style of the "80 in 8" trading test: 80 questions in eight minutes,
-// mixing big multiplications, decimals, division, percentages, fractions and multi-step sums. Every
-// answer is an exact, terminating decimal (possibly negative).
+// A mental-maths paper in the style of the "80 in 8" trading test: 80 multiple-choice questions in eight
+// minutes, mixing multiplication, decimals, division, percentages, fractions, multi-step sums and squares.
+// Every answer is an exact, terminating decimal (possibly negative), offered among five choices.
 enum class EightyCategory {
     Multiplication,
     Decimals,
@@ -29,6 +29,9 @@ struct EightyQuestion {
     std::string text; // UTF-8, with ×, ÷ and − signs
     Rational answer;
     EightyCategory category = EightyCategory::Multiplication;
+    // Five choices, the answer among them at `correct`; the others are near misses.
+    std::vector<Rational> choices;
+    int correct = 0;
 };
 
 EightyQuestion generateEightyQuestion(Random& rng, EightyCategory category);

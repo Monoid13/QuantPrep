@@ -220,7 +220,13 @@ void testEighty()
             ++perCategory[static_cast<int>(q.category)];
             check(!q.text.empty(), "question has text");
             check(q.answer.isTerminating(), "answers are terminating decimals: " + q.text);
-            check(q.answer.decimalPlaces() <= 6, "answers have at most 6 decimals: " + q.text);
+            check(q.answer.decimalPlaces() <= 4, "answers have at most 4 decimals: " + q.text);
+            check(q.choices.size() == 5, "five choices: " + q.text);
+            check(q.correct >= 0 && q.correct < 5 && q.choices[static_cast<std::size_t>(q.correct)] == q.answer,
+                  "the answer is among the choices at the right place: " + q.text);
+            for (std::size_t a = 0; a < q.choices.size(); ++a)
+                for (std::size_t b = a + 1; b < q.choices.size(); ++b)
+                    check(q.choices[a] != q.choices[b], "choices are distinct: " + q.text);
             const auto typed = qp::parseNumber(qp::formatEightyNumber(q.answer));
             check(typed && *typed == q.answer, "formatted answer parses back: " + q.text);
             if (i > 0)

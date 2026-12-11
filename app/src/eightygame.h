@@ -5,12 +5,13 @@
 #include "quantcore/eighty.hpp"
 
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 
 #include <vector>
 
-// "80 in 8": 80 hard mental-maths questions against an eight-minute clock. Type the answer and submit,
-// or skip. With negative marking on, a wrong answer costs a point.
+// "80 in 8": 80 multiple-choice mental-maths questions against an eight-minute clock. Pick one of five
+// answers, or skip. With negative marking on, a wrong answer costs a point.
 class EightyGame : public TimedGame {
     Q_OBJECT
     QML_ELEMENT
@@ -19,7 +20,8 @@ class EightyGame : public TimedGame {
     Q_PROPERTY(int total READ total CONSTANT)
     Q_PROPERTY(int index READ index NOTIFY progressChanged)
     Q_PROPERTY(QString question READ question NOTIFY progressChanged)
-    Q_PROPERTY(QString input READ input NOTIFY inputChanged)
+    // The five answers on offer for the current question, as text.
+    Q_PROPERTY(QStringList choices READ choices NOTIFY progressChanged)
     Q_PROPERTY(int correct READ correct NOTIFY progressChanged)
     Q_PROPERTY(int wrong READ wrong NOTIFY progressChanged)
     Q_PROPERTY(int skipped READ skipped NOTIFY progressChanged)
@@ -37,7 +39,7 @@ public:
     int total() const { return kQuestions; }
     int index() const { return static_cast<int>(results_.size()); }
     QString question() const;
-    QString input() const { return input_; }
+    QStringList choices() const;
     int correct() const { return count(Verdict::Correct); }
     int wrong() const { return count(Verdict::Wrong); }
     int skipped() const { return count(Verdict::Skipped); }
@@ -46,15 +48,13 @@ public:
     QVariantList mistakes() const;
 
     Q_INVOKABLE void start();
-    // Digits, ".", "-" (toggles the sign), "back" and "clear".
-    Q_INVOKABLE void pressKey(const QString& key);
-    Q_INVOKABLE void submit();
+    // Answers with choice 0-4.
+    Q_INVOKABLE void choose(int index);
     Q_INVOKABLE void skip();
 
 signals:
     void negativeMarkingChanged();
     void progressChanged();
-    void inputChanged();
     // "correct", "wrong" or "skipped"
     void answered(const QString& verdict);
 
@@ -72,6 +72,5 @@ private:
 
     std::vector<qp::EightyQuestion> paper_;
     std::vector<Result> results_;
-    QString input_;
     bool negativeMarking_ = true;
 };
