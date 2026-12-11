@@ -38,9 +38,12 @@ DrillGrade gradeTyped(const DrillItem& item, const std::string& text)
 {
     if (item.kind == DrillKind::Choice)
         return DrillGrade::Wrong;
-    const std::optional<Rational> value = parseNumber(text);
+    std::optional<Rational> value = parseNumber(text);
     if (!value)
         return DrillGrade::Wrong;
+    // Percentage answers are in percent: "25%" means 25 here, not the 0.25 parseNumber makes of it.
+    if (item.percent && text.find('%') != std::string::npos)
+        *value = *value * Rational(100);
     if (item.kind == DrillKind::Integer)
         return value->isInteger() && static_cast<double>(value->num()) == item.value ? DrillGrade::Correct : DrillGrade::Wrong;
     ProbabilityQuestion q;

@@ -43,7 +43,7 @@ struct DrillItem {
 // Out of range (or not a Choice item): Wrong.
 DrillGrade gradeChoice(const DrillItem& item, int choice);
 // Integer: the exact number ("7.0" and "−7" are fine). Estimate: within tight is Correct, within loose Close.
-// Empty or unreadable text is Wrong.
+// Percentage items take the number with or without a % sign. Empty or unreadable text is Wrong.
 DrillGrade gradeTyped(const DrillItem& item, const std::string& text);
 // 1 for Correct, 0.5 for Close, 0 otherwise.
 double drillPoints(DrillGrade grade);

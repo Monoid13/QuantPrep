@@ -381,7 +381,8 @@ OptionsQuestion straddles(Random& rng)
                                + kMinus + " " + n(total) + " = " + n(strike - total) + ".",
                            strike - total, {strike - put, strike - call, strike + total, strike - total - 1}, style);
         default: {
-            const int spot = strike + (rng.chance(0.5) ? 1 : -1) * rng.uniformInt(1, 20);
+            const int sign = rng.chance(0.5) ? 1 : -1;
+            const int spot = strike + sign * rng.uniformInt(1, 20);
             const double move = std::abs(spot - strike);
             style.allowNegative = true;
             return numeric(rng, cat, intro + "At expiry the stock is at " + i2s(spot) + ". What is your profit?",
@@ -502,7 +503,8 @@ OptionsQuestion delta(Random& rng)
         const double callDelta = 0.1 * rng.uniformInt(3, 8);
         const double putDelta = -0.1 * rng.uniformInt(2, 7);
         const bool shortPuts = rng.chance(0.5);
-        const int shares = (rng.chance(0.5) ? 1 : -1) * 5 * rng.uniformInt(1, 6);
+        const int sharesSign = rng.chance(0.5) ? 1 : -1;
+        const int shares = sharesSign * 5 * rng.uniformInt(1, 6);
         const double putSide = (shortPuts ? -1 : 1) * puts * putDelta;
         const double total = calls * callDelta + putSide + shares;
         NumberStyle style;
