@@ -274,7 +274,7 @@ Page {
                         Label {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
-                            text: "Win $" + (game.payout < 1 ? game.payout.toFixed(2) : game.payout) + " for every $1 staked, or lose the $1"
+                            text: "Win $" + (Number.isInteger(game.payout) ? game.payout : game.payout.toFixed(2)) + " for every $1 staked, or lose the $1"
                             font.pixelSize: 13
                             color: Theme.textMuted
                             wrapMode: Text.WordWrap

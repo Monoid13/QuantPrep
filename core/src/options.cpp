@@ -118,6 +118,28 @@ std::string i2s(int v)
     return formatOptionsNumber(v);
 }
 
+// "a" or "an", as said before `word`: "an 80-strike call", "an at-the-money call", "a 180-strike put".
+std::string article(const std::string& word)
+{
+    if (word.empty())
+        return "a";
+    const char c = word[0];
+    const std::size_t digits = word.find_first_not_of("0123456789");
+    const std::size_t length = digits == std::string::npos ? word.size() : digits;
+    // Spoken: eight..., eleven, eighteen (and eleven/eighteen thousand...).
+    const bool spokenVowel = c == '8' || ((length == 2 || length == 5) && (word.compare(0, 2, "11") == 0 || word.compare(0, 2, "18") == 0));
+    if (length > 0)
+        return spokenVowel ? "an" : "a";
+    return std::string("aeiouAEIOU").find(c) != std::string::npos ? "an" : "a";
+}
+
+std::string capitalised(std::string text)
+{
+    if (!text.empty() && text[0] >= 'a' && text[0] <= 'z')
+        text[0] = static_cast<char>(text[0] - 'a' + 'A');
+    return text;
+}
+
 // "max(112 − 100, 0)"
 std::string maxText(double a, double b)
 {
@@ -147,19 +169,19 @@ OptionsQuestion payoff(Random& rng)
     const auto cat = OptionsCategory::Payoff;
     switch (kind / 2) {
     case 0:
-        return numeric(rng, cat, "You are long a " + option + "." + atExpiry + " What is the payoff?", rule, own,
+        return numeric(rng, cat, "You are long " + article(option) + " " + option + "." + atExpiry + " What is the payoff?", rule, own,
                        {other, raw, -own, std::abs(raw), own + 5}, style);
     case 1:
-        return numeric(rng, cat, "You are short a " + option + "." + atExpiry + " What is your payoff, leaving out the premium?",
+        return numeric(rng, cat, "You are short " + article(option) + " " + option + "." + atExpiry + " What is your payoff, leaving out the premium?",
                        rule + " The seller pays that, so the payoff is " + n(-own) + ".", -own,
                        {own, -other, -raw, raw, -std::abs(raw)}, style);
     case 2:
-        return numeric(rng, cat, "You paid " + n(premium) + " for a " + option + "." + atExpiry + " What is your profit?",
+        return numeric(rng, cat, "You paid " + n(premium) + " for " + article(option) + " " + option + "." + atExpiry + " What is your profit?",
                        rule + " Take off the " + n(premium) + " you paid: " + n(own) + " " + kMinus + " " + n(premium)
                            + " = " + n(own - premium) + ".",
                        own - premium, {own, own + premium, other - premium, premium - own, raw - premium}, style);
     default:
-        return numeric(rng, cat, "You sold a " + option + " for " + n(premium) + "." + atExpiry + " What is your profit?",
+        return numeric(rng, cat, "You sold " + article(option) + " " + option + " for " + n(premium) + "." + atExpiry + " What is your profit?",
                        rule + " You keep the " + n(premium) + " you received and pay what the option is worth: "
                            + n(premium) + " " + kMinus + " " + n(own) + " = " + n(premium - own) + ".",
                        premium - own, {-own, premium + own, premium - other, own - premium, premium - raw}, style);
@@ -185,18 +207,18 @@ OptionsQuestion intrinsicValue(Random& rng)
                                   + " = " + n(own) + ".";
     switch (rng.uniformInt(0, 2)) {
     case 0:
-        return numeric(rng, cat, "The stock is at " + i2s(spot) + ". A " + option + " costs " + n(price) + ". What is its time value?",
+        return numeric(rng, cat, "The stock is at " + i2s(spot) + ". " + capitalised(article(option)) + " " + option + " costs " + n(price) + ". What is its time value?",
                        intrinsic + " Time value is the rest of the price: " + n(price) + " " + kMinus + " " + n(own)
                            + " = " + n(timeValue) + ".",
                        timeValue, {price, own, price - static_cast<double>(std::abs(spot - strike)), price + own, static_cast<double>(std::abs(spot - strike))});
     case 1:
-        return numeric(rng, cat, "The stock is at " + i2s(spot) + ". A " + option + " costs " + n(price) + ". What is its intrinsic value?",
+        return numeric(rng, cat, "The stock is at " + i2s(spot) + ". " + capitalised(article(option)) + " " + option + " costs " + n(price) + ". What is its intrinsic value?",
                        intrinsic + " The other " + n(timeValue) + " of the price is time value.",
                        own, {price, timeValue, own > 0 ? 0.0 : static_cast<double>(std::abs(spot - strike)), own + 1});
     default: {
         const std::string dist = i2s(d);
         const std::string answer = itm ? "In the money, intrinsic value " + dist : "Out of the money, intrinsic value 0";
-        return textChoices(rng, cat, "The stock is at " + i2s(spot) + ". A " + option + " is:",
+        return textChoices(rng, cat, "The stock is at " + i2s(spot) + ". " + capitalised(article(option)) + " " + option + " is:",
                            std::string(isCall ? "A call is in the money when the stock is above the strike."
                                               : "A put is in the money when the stock is below the strike.")
                                + " " + intrinsic,
@@ -243,7 +265,7 @@ OptionsQuestion putCallParity(Random& rng)
         const double put = std::max(0.0, -ss) + half(rng, 1, 8);
         const double call = put + ss;
         return numeric(rng, cat,
-                       "The stock is at " + i2s(spot) + ". A " + i2s(strike) + "-strike put costs " + n(put)
+                       "The stock is at " + i2s(spot) + ". " + capitalised(article(i2s(strike))) + " " + i2s(strike) + "-strike put costs " + n(put)
                            + ". With interest, " + i2s(strike) + " paid at expiry is worth " + i2s(pv)
                            + " today. What should the call with the same strike and expiry cost?",
                        "With interest, parity uses the present value of the strike: C " + kMinus + " P = S " + kMinus
@@ -505,7 +527,7 @@ OptionsQuestion delta(Random& rng)
         const bool isPut = rng.chance(0.35);
         NumberStyle style;
         style.grid = 1;
-        style.gap = 4;
+        style.gap = 8; // "roughly": no choice within 8 points of the answer (no 50% against 45%)
         style.step = 10;
         style.suffix = "%";
         return numeric(rng, cat,
@@ -524,7 +546,7 @@ OptionsQuestion delta(Random& rng)
             "An at-the-money call has delta close to 0.5: it is about as likely to end in the money as not.",
             "A far out-of-the-money call barely moves with the stock: it will almost surely expire worthless."};
         return textChoices(rng, cat,
-                           std::string("What is the delta of a ") + names[where] + " call that expires soon?",
+                           "What is the delta of " + article(names[where]) + " " + names[where] + " call that expires soon?",
                            why[where], answers[where],
                            {"About 1", "About 0.5", "About 0", "About 0.25", "About 0.75", "About " + kMinus + "0.5"});
     }
@@ -593,7 +615,7 @@ OptionsQuestion greeksBounds(Random& rng)
     const Bad& pick = rng.pick(bad);
     return textChoices(rng, cat,
                        "The stock is at " + i2s(spot) + ", no interest, all options have the same expiry. Which of these prices "
-                       "is impossible without an arbitrage?",
+                       "is impossible without an arbitrage? (Judge each answer on its own.)",
                        pick.why, pick.text, fine);
 }
 
