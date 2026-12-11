@@ -49,6 +49,23 @@ Page {
         }
 
         GameCard {
+            title: "80 in 8"
+            tag: "TEST"
+            glyph: "80"
+            tint: Theme.orange
+            subtitle: "80 hard mental-maths questions in 8 minutes: decimals, fractions, percentages, "
+                      + "multi-step sums. A new random paper every time."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("eighty")
+                       ? "Best: " + StatsStore.best("eighty").toFixed(0) + " / 80  ·  Avg (last 10): "
+                         + StatsStore.average("eighty", 10).toFixed(1)
+                       : ""
+            }
+            onClicked: page.open("EightyPage")
+        }
+
+        GameCard {
             title: "Hold'em Lab"
             tag: "POKER"
             glyph: "♠"
@@ -108,7 +125,7 @@ Page {
             title: "Progress"
             glyph: "↗"
             tint: Theme.blue
-            subtitle: "Zetamac and Balloon Risk personal bests, averages and score history, plus question-bank progress."
+            subtitle: "Zetamac, 80 in 8 and Balloon Risk personal bests, averages and score history, plus question-bank progress."
             onClicked: page.open("StatsPage")
         }
     }

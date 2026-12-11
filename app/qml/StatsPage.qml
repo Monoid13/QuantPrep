@@ -25,7 +25,7 @@ Page {
         Label {
             width: Math.min(page.width - 96, 300)
             wrapMode: Text.WordWrap
-            text: "Zetamac and Balloon Risk scores and solved / review marks will be erased. "
+            text: "Zetamac, 80 in 8 and Balloon Risk scores and solved / review marks will be erased. "
                   + "Stars, notes and highlights are kept."
         }
     }
@@ -63,6 +63,55 @@ Page {
                 implicitHeight: 120
                 visible: page.hasZetamac
                 series: { StatsStore.revision; return [{ values: StatsStore.recentScores("zetamac", 30), color: Theme.accent }] }
+            }
+        }
+
+        SectionCard {
+            id: eightyCard
+            title: "80 in 8"
+
+            readonly property bool hasAny: {
+                StatsStore.revision
+                return StatsStore.hasScores("eighty") || StatsStore.hasScores("eighty-nopenalty")
+            }
+
+            Label {
+                visible: !eightyCard.hasAny
+                text: "No papers sat yet."
+                color: Theme.textMuted
+            }
+            Repeater {
+                model: [{ key: "eighty", name: "Negative marking", color: Theme.accent },
+                        { key: "eighty-nopenalty", name: "No penalty", color: Theme.blue }]
+                ColumnLayout {
+                    required property var modelData
+                    readonly property bool has: { StatsStore.revision; return StatsStore.hasScores(modelData.key) }
+                    Layout.fillWidth: true
+                    visible: has
+                    spacing: 8
+                    Label { text: modelData.name; font.bold: true }
+                    RowLayout {
+                        spacing: 8
+                        StatTile {
+                            label: "Best"
+                            valueColor: modelData.color
+                            value: { StatsStore.revision; return StatsStore.best(modelData.key).toFixed(0) }
+                        }
+                        StatTile {
+                            label: "Avg (last 10)"
+                            value: { StatsStore.revision; return StatsStore.average(modelData.key, 10).toFixed(1) }
+                        }
+                        StatTile {
+                            label: "Played"
+                            value: { StatsStore.revision; return StatsStore.plays(modelData.key) }
+                        }
+                    }
+                    LineChart {
+                        Layout.fillWidth: true
+                        implicitHeight: 100
+                        series: { StatsStore.revision; return [{ values: StatsStore.recentScores(modelData.key, 30), color: modelData.color }] }
+                    }
+                }
             }
         }
 

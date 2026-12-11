@@ -9,9 +9,9 @@ const std::vector<BalloonType>& standardBalloonTypes()
 {
     static const std::vector<BalloonType> types = {
         {"Green", 0.05, 1},
-        {"Blue", 0.10, 2},
-        {"Yellow", 0.20, 4},
-        {"Red", 0.35, 8},
+        {"Blue", 0.10, 1},
+        {"Yellow", 0.20, 1},
+        {"Red", 0.35, 1},
     };
     return types;
 }

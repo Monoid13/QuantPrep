@@ -9,9 +9,17 @@ It runs on Android and iOS, and on desktop for development.
 with configurable operand ranges and duration. There is no submit button: the next problem appears as soon as you
 type the right answer. Results show your average time per operation and your slowest problems.
 
+**80 in 8.** A hard mental-maths paper in the style of trading-firm numerical tests: 80 questions in 8 minutes,
+no calculator, no going back. Every attempt is a new random paper with ten questions from each topic: two-digit
+multiplication, decimal products, division with decimals, adding and subtracting decimals, percentages, fractions,
+multi-step sums (some with negative answers) and squares. Answers are typed exactly; skip what you can't do
+quickly, because with negative marking on (the default) a wrong answer costs a point. Results break the paper down by
+topic and list every wrong or skipped question with its answer.
+
 **Balloon Risk.** A risk-taking game like the ones in trading-firm assessments. Pump ten balloons for points and
-bank before they pop: a popped balloon loses everything in it. Each balloon is one of four colours, and riskier
-colours pay more per pump (green +1 at 5% pop chance per pump, blue +2 at 10%, yellow +4 at 20%, red +8 at 35%).
+bank before they pop: a popped balloon loses everything in it. Every pump adds 1 point and grows the balloon by
+the same step. Each balloon is one of four colours with its own pop chance per pump (green 5%, blue 10%,
+yellow 20%, red 35%).
 
 - **Known odds:** the pop chances are shown, so the task is finding the best stopping point.
 - **Hidden odds:** every game draws new pop chances and keeps them secret. Estimate them from the pops you see;
@@ -45,7 +53,7 @@ use public information.
 
 The poker engine comes from the Hold'em Lab project and lives in `poker/` as a plain C++17 library.
 
-**Progress.** Zetamac and Balloon Risk personal bests, averages and score history, plus question-bank progress by category.
+**Progress.** Zetamac, 80 in 8 and Balloon Risk personal bests, averages and score history, plus question-bank progress by category.
 
 ## Screen sizes
 

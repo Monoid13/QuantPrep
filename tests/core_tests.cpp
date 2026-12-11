@@ -1,5 +1,6 @@
 #include "quantcore/answer_check.hpp"
 #include "quantcore/balloon.hpp"
+#include "quantcore/eighty.hpp"
 #include "quantcore/arithmetic.hpp"
 #include "quantcore/highlights.hpp"
 #include "quantcore/rational.hpp"
@@ -200,6 +201,31 @@ void testBalloons()
     }
 }
 
+void testEighty()
+{
+    qp::Random rng(80);
+    for (int paperNo = 0; paperNo < 50; ++paperNo) {
+        const auto paper = qp::generateEightyPaper(rng);
+        check(paper.size() == 80, "80 questions");
+        int perCategory[qp::kEightyCategoryCount] = {};
+        for (std::size_t i = 0; i < paper.size(); ++i) {
+            const auto& q = paper[i];
+            ++perCategory[static_cast<int>(q.category)];
+            check(!q.text.empty(), "question has text");
+            check(q.answer.isTerminating(), "answers are terminating decimals: " + q.text);
+            check(q.answer.decimalPlaces() <= 6, "answers have at most 6 decimals: " + q.text);
+            const auto typed = qp::parseNumber(qp::formatEightyNumber(q.answer));
+            check(typed && *typed == q.answer, "formatted answer parses back: " + q.text);
+            if (i > 0)
+                check(q.text != paper[i - 1].text, "no repeat in a row");
+        }
+        for (int c : perCategory)
+            check(c == 10, "categories spread evenly");
+    }
+    check(qp::formatEightyNumber(qp::Rational(-25)) == "\xE2\x88\x92" "25", "negatives use the minus sign");
+    check(qp::formatEightyNumber(qp::Rational(13, 8)) == "1.625", "decimals print exactly");
+}
+
 } // namespace
 
 int main()
@@ -209,6 +235,7 @@ int main()
     testAnswerCheck();
     testHighlights();
     testBalloons();
+    testEighty();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }

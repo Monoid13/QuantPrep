@@ -44,6 +44,7 @@ set(QUANTPREP_QML_FILES
     qml/PokerSettingsPage.qml
     qml/PokerRangesPage.qml
     qml/BalloonPage.qml
+    qml/EightyPage.qml
 )
 
 # Serve every QML file from the module root so the module and the files'
@@ -76,6 +77,7 @@ qt_add_qml_module(QuantPrep
         src/pokergame.h src/pokergame.cpp
         src/pokerdrill.h src/pokerdrill.cpp
         src/balloongame.h src/balloongame.cpp
+        src/eightygame.h src/eightygame.cpp
 )
 
 target_include_directories(QuantPrep PRIVATE src)

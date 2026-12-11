@@ -96,7 +96,7 @@ Page {
         PageColumn {
             Label {
                 Layout.fillWidth: true
-                text: "Ten balloons. Each pump adds points to the balloon, but may pop it and lose them all. "
+                text: "Ten balloons. Each pump adds a point to the balloon, but may pop it and lose them all. "
                       + "Bank whenever you like to keep what it holds. Score as much as you can."
                 color: Theme.textMuted
                 wrapMode: Text.WordWrap
@@ -167,7 +167,8 @@ Page {
                 title: "Balloons"
                 Label {
                     Layout.fillWidth: true
-                    text: "Each balloon is one of four colours at random. Riskier colours pay more per pump."
+                    text: "Each balloon is one of four colours at random. Every pump adds 1 point; "
+                          + "the colours differ only in how easily they pop."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
@@ -254,10 +255,9 @@ Page {
                         visible: game.running && !page.cooling
                         color: page.balloonColors[game.type]
                         pot: game.pot
-                        // Grows quickly at first, then slower; the riskiest colours fill the stage sooner.
+                        // Every pump grows it by the same step, whatever the colour.
                         readonly property real reach: Math.min(stage.width * 0.8, stage.height * 0.78)
-                        readonly property real growth: [0.045, 0.07, 0.11, 0.16][game.type]
-                        size: reach * Math.min(1, 0.32 + growth * Math.sqrt(game.pumps) * 2.2)
+                        size: reach * Math.min(1, 0.3 + 0.025 * game.pumps)
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: stage.height * 0.04
@@ -287,7 +287,7 @@ Page {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     readonly property var info: game.types[game.type]
-                    text: !info ? "" : info.name + "  ·  +" + info.points + " per pump  ·  "
+                    text: !info ? "" : info.name + "  ·  +1 per pump  ·  "
                                        + (info.revealed ? page.percent(info.popChance) + " pop chance"
                                                         : "pop chance hidden")
                     color: page.balloonColors[game.type]
@@ -453,8 +453,8 @@ Page {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "With pop chance p, one more pump wins one pump's points with probability 1 − p and "
-                          + "loses the k already in the balloon with probability p. Keep pumping while "
+                    text: "With pop chance p, one more pump wins a point with probability 1 − p and "
+                          + "loses the k points already in the balloon with probability p. Keep pumping while "
                           + "k < (1 − p) / p."
                     color: Theme.textMuted
                     font.pixelSize: 13
@@ -497,11 +497,6 @@ Page {
         Label {
             text: info ? info.name : ""
             font.bold: true
-            Layout.preferredWidth: 60
-        }
-        Label {
-            text: info ? "+" + info.points + "/pump" : ""
-            color: Theme.textMuted
             Layout.preferredWidth: 60
         }
         Label {

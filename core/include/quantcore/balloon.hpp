@@ -21,7 +21,7 @@ struct BalloonType {
     int pointsPerPump = 1;
 };
 
-// Green, blue, yellow and red: safer balloons pay less per pump.
+// Green, blue, yellow and red, from safest to riskiest. Every pump adds one point.
 const std::vector<BalloonType>& standardBalloonTypes();
 
 // Expected points of a plan to pump `pumps` times then bank.
