@@ -146,6 +146,23 @@ Page {
         }
 
         GameCard {
+            title: "Fermi Markets"
+            tag: "ESTIMATE"
+            glyph: "10ⁿ"
+            tint: Theme.blue
+            subtitle: "Make a market on ten unknowns, from 2³⁷ to the distance to the Moon. Quote an honest 80% "
+                      + "range: tight and right scores best."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("fermi")
+                       ? "Best: " + StatsStore.best("fermi").toFixed(0) + " / 1000  ·  Avg (last 10): "
+                         + StatsStore.average("fermi", 10).toFixed(0)
+                       : ""
+            }
+            onClicked: page.open("FermiPage")
+        }
+
+        GameCard {
             title: "Order Book"
             tag: "BOOK"
             glyph: "▤"

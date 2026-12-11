@@ -59,6 +59,7 @@ set(QUANTPREP_QML_FILES
     qml/MultitaskPage.qml
     qml/OrderBookPage.qml
     qml/BookLadder.qml
+    qml/FermiPage.qml
 )
 if(Qt6Multimedia_FOUND)
     list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
@@ -103,6 +104,7 @@ qt_add_qml_module(QuantPrep
         src/bettinggame.h src/bettinggame.cpp
         src/multitaskgame.h src/multitaskgame.cpp
         src/orderbookgame.h src/orderbookgame.cpp
+        src/fermigame.h src/fermigame.cpp
 )
 
 if(Qt6Multimedia_FOUND)
