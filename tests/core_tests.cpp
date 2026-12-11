@@ -273,15 +273,22 @@ void testProbability()
 
     qp::Random rng(5);
     for (int i = 0; i < 200; ++i) {
-        for (const auto& q : qp::generateProbabilitySet(rng, 15)) {
+        const auto set = qp::generateProbabilitySet(rng, 12);
+        int estimates = 0;
+        for (const auto& q : set)
+            estimates += q.estimate ? 1 : 0;
+        check(estimates == 6, "half the questions are estimates, half exact");
+        for (const auto& q : set) {
             check(!q.text.empty() && !q.explanation.empty(), "question and explanation");
             check(std::isfinite(q.answer), "finite answer: " + q.text);
             if (q.percent)
                 check(q.answer >= 0.0 && q.answer <= 100.0, "percentages in range: " + q.text);
             check(q.tight > 0 && q.loose >= q.tight, "tolerances ordered");
             check(qp::gradeEstimate(q, q.answer) == qp::EstimateGrade::Exact, "the answer scores full marks");
-            if (q.topic == "Estimation")
+            if (q.text.find("100 times. Estimate the chance of at least") != std::string::npos)
                 check(q.explanation.find("so about ") != std::string::npos, "the normal estimate is worked out, not just named");
+            if (!q.estimate)
+                check(q.tight <= 0.11 || !q.percent, "exact percentages must be right to one decimal place");
             check(qp::gradeEstimate(q, q.answer + (q.tight + q.loose) / 2) == qp::EstimateGrade::Close, "near misses score half");
             check(qp::gradeEstimate(q, q.answer + q.loose * 2 + 1) == qp::EstimateGrade::Wrong, "far misses score nothing");
         }

@@ -86,7 +86,7 @@ Page {
             tag: "ESTIMATE"
             glyph: "%"
             tint: Theme.warning
-            subtitle: "Mid-to-hard probability and expected-value questions with messy answers to estimate."
+            subtitle: "Probability and expected-value questions: half need the exact answer, half a good estimate."
             stat: {
                 StatsStore.revision
                 return StatsStore.hasScores("probability") ? "Best: " + StatsStore.best("probability").toFixed(0) + " / 24" : ""
