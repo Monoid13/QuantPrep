@@ -61,6 +61,7 @@ set(QUANTPREP_QML_FILES
     qml/BookLadder.qml
     qml/FermiPage.qml
     qml/DrillPlay.qml
+    qml/DailyPage.qml
     qml/ReviewPage.qml
 )
 if(Qt6Multimedia_FOUND)
@@ -112,6 +113,7 @@ qt_add_qml_module(QuantPrep
         src/drillrunner.h src/drillrunner.cpp
         src/mistakedeck.h src/mistakedeck.cpp
         src/reviewsession.h src/reviewsession.cpp
+        src/dailyworkout.h src/dailyworkout.cpp
 )
 
 if(Qt6Multimedia_FOUND)
