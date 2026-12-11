@@ -3,6 +3,7 @@
 #include "quantcore/eighty.hpp"
 #include "quantcore/etfsim.hpp"
 #include "quantcore/market.hpp"
+#include "quantcore/options.hpp"
 #include "quantcore/probability.hpp"
 #include "quantcore/sequences.hpp"
 #include "quantcore/arithmetic.hpp"
@@ -371,6 +372,52 @@ void testEtfSim()
     std::cout << "etf arb average $" << total / 100 << "\n";
 }
 
+void testOptions()
+{
+    qp::Random rng(2027);
+    for (int c = 0; c < qp::kOptionsCategoryCount; ++c) {
+        const auto category = static_cast<qp::OptionsCategory>(c);
+        for (int i = 0; i < 300; ++i) {
+            const auto q = qp::generateOptionsQuestion(rng, category);
+            check(q.category == category && q.tier == qp::optionsCategoryTier(category), "options question category");
+            check(!q.text.empty() && !q.explanation.empty(), "options question has text and working: " + q.text);
+            check(q.choices.size() == 5, "five options choices: " + q.text);
+            check(q.correct >= 0 && q.correct < 5 && q.choices[static_cast<std::size_t>(q.correct)] == q.answer,
+                  "options answer among the choices: " + q.text);
+            for (std::size_t a = 0; a < q.choices.size(); ++a)
+                for (std::size_t b = a + 1; b < q.choices.size(); ++b)
+                    check(q.choices[a] != q.choices[b], "options choices are distinct: " + q.text);
+        }
+    }
+    for (int p = 0; p < 50; ++p) {
+        const auto paper = qp::generateOptionsPaper(rng);
+        check(paper.size() == 20, "20 options questions");
+        for (std::size_t i = 0; i < paper.size(); ++i)
+            check(paper[i].tier == (i < 6 ? 1 : i < 14 ? 2 : 3), "options paper gets harder in tiers");
+    }
+
+    check(qp::callPayoff(110, 100) == 10 && qp::callPayoff(90, 100) == 0, "call payoff");
+    check(qp::putPayoff(90, 100) == 10 && qp::putPayoff(110, 100) == 0, "put payoff");
+    for (double s : {80.0, 100.0, 125.0})
+        check(std::abs(qp::bsCall(s, 100, 0.3, 0.5) - qp::bsPut(s, 100, 0.3, 0.5) - (s - 100)) < 1e-9,
+              "Black-Scholes prices satisfy put-call parity");
+    for (double sigma : {0.1, 0.2, 0.3, 0.5})
+        for (double t : {1.0 / 52, 1.0 / 12, 0.25, 1.0}) {
+            if (sigma * std::sqrt(t) > 0.3)
+                continue;
+            const double exact = qp::bsCall(100, 100, sigma, t) + qp::bsPut(100, 100, sigma, t);
+            check(std::abs(qp::straddleApprox(100, sigma, t) / exact - 1) < 0.02, "straddle rule within 2%");
+        }
+    for (double s : {60.0, 100.0, 150.0}) {
+        const double d = qp::bsCallDelta(s, 100, 0.25, 0.5);
+        check(d > 0 && d < 1, "call delta between 0 and 1");
+    }
+    check(std::abs(qp::bsCallDelta(100, 100, 0.1, 1.0 / 12) - 0.5) < 0.02, "at-the-money delta about 0.5");
+    check(qp::formatOptionsNumber(-2.5) == "\xE2\x88\x92" "2.5", "options numbers use the minus sign");
+    check(qp::formatOptionsNumber(7.0) == "7" && qp::formatOptionsNumber(0.35) == "0.35" && qp::formatOptionsNumber(-0.001) == "0",
+          "options numbers drop trailing zeros");
+}
+
 } // namespace
 
 int main()
@@ -385,6 +432,7 @@ int main()
     testProbability();
     testMarket();
     testEtfSim();
+    testOptions();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }

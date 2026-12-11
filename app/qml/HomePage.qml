@@ -143,6 +143,20 @@ Page {
         }
 
         GameCard {
+            title: "Options Basics"
+            tag: "OPTIONS"
+            glyph: "Δ"
+            tint: Theme.warning
+            subtitle: "20 options questions in 10 minutes: payoffs, put-call parity, spreads, straddles, "
+                      + "delta hedging and the Greeks. Starts easy, gets harder."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("options") ? "Best: " + StatsStore.best("options").toFixed(0) + " / 20" : ""
+            }
+            onClicked: page.open("OptionsPage")
+        }
+
+        GameCard {
             title: "Hold'em Lab"
             tag: "POKER"
             glyph: "♠"
