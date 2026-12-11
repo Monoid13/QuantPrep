@@ -15,6 +15,10 @@ add_library(quantcore STATIC
     include/quantcore/multitask.hpp
     include/quantcore/orderbook.hpp
     include/quantcore/fermi.hpp
+    include/quantcore/calendar.hpp
+    include/quantcore/drill.hpp
+    include/quantcore/leitner.hpp
+    include/quantcore/workout.hpp
     src/rational.cpp
     src/arithmetic.cpp
     src/answer_check.cpp
@@ -30,6 +34,10 @@ add_library(quantcore STATIC
     src/multitask.cpp
     src/orderbook.cpp
     src/fermi.cpp
+    src/calendar.cpp
+    src/drill.cpp
+    src/leitner.cpp
+    src/workout.cpp
 )
 
 target_include_directories(quantcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -40,4 +48,7 @@ if(MSVC)
     target_compile_options(quantcore PRIVATE /W4 /utf-8)
 else()
     target_compile_options(quantcore PRIVATE -Wall -Wextra -Wpedantic)
+    # Keep floating-point results identical across compilers (no fused multiply-add), so a date gives
+    # the same Daily Workout everywhere.
+    target_compile_options(quantcore PRIVATE -ffp-contract=off)
 endif()
