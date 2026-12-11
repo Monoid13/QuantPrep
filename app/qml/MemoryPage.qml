@@ -19,7 +19,7 @@ Page {
     property bool lastCorrect: false
 
     // Grid round
-    readonly property int gridSize: 8   // always 8 × 8
+    readonly property int gridSize: 7   // always 7 × 7
     property var targets: []       // cell indices
     property var tapped: []
     property int wrongCell: -1
@@ -204,7 +204,7 @@ Page {
                 spacing: 8
                 Repeater {
                     model: [
-                        { id: "grid", name: "Grid", about: "Squares light up on an 8 × 8 grid for a moment. Tap them all once they go dark." },
+                        { id: "grid", name: "Grid", about: "Squares light up on a 7 × 7 grid for a moment. Tap them all once they go dark." },
                         { id: "digits", name: "Digit span", about: "Digits flash one at a time. Type them back in order." }
                     ]
                     Rectangle {

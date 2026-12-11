@@ -20,10 +20,12 @@ topic and list every wrong or skipped question with its answer.
 sequences, Fibonacci-style recurrences, alternating operations, shifted squares and cubes, differences that are
 primes or double each time. Results show each rule.
 
-**Probability & EV.** 12 mid-to-hard questions in 8 minutes, with fresh numbers each time: at least one six in n
-rolls, coupon collector, birthday problem, Bayes with a medical test, reroll games, gambler's ruin, Kelly betting,
-coin-pattern waiting times, dice totals and normal approximations. Many answers are messy and meant to be
-estimated: a close answer scores 2 and a rough one 1. Every answer comes with the working.
+**Probability & EV.** 12 questions in 8 minutes with fresh numbers each time, half of each kind. Exact
+questions have clean answers to give to one decimal place: dice totals, coin-pattern waiting times, reroll games,
+Kelly betting, fair gambler's ruin, Bayes with counts, two-card draws and the variance of dice sums. Estimate
+questions have messy answers where close is enough: at least one six, birthdays, 100 coin flips, coupon collector,
+Bayes with rates, aces in a hand, biased gambler's ruin and the expected maximum. Full marks score 2 and nearly
+right scores 1; every answer comes with the working.
 
 **Market Making.** The trading-interview game. Quote a bid and an ask on a hidden total (the sum of some dice, or
 of cards dealt from a deck), within a maximum width. Each round a sharp trader who knows the next item picks off
@@ -35,7 +37,7 @@ jumps the ETF's quote lags, so it can be bought below (or sold above) the stocks
 your delta (exposure to each stock) flat, and everything is closed out at the market at the end. An optional aid
 shows the basket price.
 
-**Memory.** Remember squares lit on a grid, or digits flashed one at a time. Each success makes the next round
+**Memory.** Remember squares lit on a 7 × 7 grid, or digits flashed one at a time. Each success makes the next round
 longer; three mistakes end the game.
 
 **Balloon Risk.** A risk-taking game like the ones in trading-firm assessments. Pump ten balloons for points and

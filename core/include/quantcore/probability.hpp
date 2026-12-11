@@ -7,8 +7,8 @@
 
 namespace qp {
 
-// Probability and expected-value questions of medium to hard difficulty, many of which have messy
-// answers that are meant to be estimated. Answers are scored by how close they are.
+// Probability and expected-value questions of medium difficulty. Half have clean exact answers (typed
+// to one decimal place); half have messy answers meant to be estimated, with wider tolerances.
 struct ProbabilityQuestion {
     std::string text;
     double answer = 0.0;
@@ -16,7 +16,8 @@ struct ProbabilityQuestion {
     double tight = 0.0;    // within this: full marks
     double loose = 0.0;    // within this: half marks
     std::string explanation;
-    std::string topic;
+    std::string topic;     // "Exact · Dice", "Estimate · Coins", ...
+    bool estimate = false; // an estimate (wide tolerance) rather than an exact answer
 };
 
 enum class EstimateGrade { Exact, Close, Wrong };
@@ -25,7 +26,7 @@ EstimateGrade gradeEstimate(const ProbabilityQuestion& q, double attempt);
 
 ProbabilityQuestion generateProbabilityQuestion(Random& rng, int kind);
 int probabilityKindCount();
-// `count` questions with the kinds spread out and shuffled.
+// `count` questions, half exact and half estimates, each kind at most once (for count up to 20), shuffled.
 std::vector<ProbabilityQuestion> generateProbabilitySet(Random& rng, int count);
 
 // Building blocks, exposed for tests.

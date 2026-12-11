@@ -78,8 +78,9 @@ Page {
             Label {
                 Layout.fillWidth: true
                 text: page.probability
-                      ? "12 probability and expected-value questions in 8 minutes. Many answers are messy: "
-                        + "estimate them. Within the tight range scores 2, roughly right scores 1."
+                      ? "12 probability and expected-value questions in 8 minutes. Half are Exact: the answer "
+                        + "is clean, so give it to one decimal place. Half are Estimates: get close, no need to "
+                        + "be precise. Full marks score 2, nearly right scores 1."
                       : "20 number sequences in 10 minutes. Find the next term. Rules range from second "
                         + "differences to interleaved sequences, recurrences and alternating operations."
                 color: Theme.textMuted
@@ -91,9 +92,12 @@ Page {
                 Label {
                     Layout.fillWidth: true
                     text: page.probability
-                          ? "Dice and cards, coupon collector, birthday problem, Bayes with a medical test, "
-                            + "reroll games, gambler's ruin, Kelly betting, coin-pattern waiting times and normal "
-                            + "approximations. Percentage answers are typed as a number (37.5 for 37.5%)."
+                          ? "Exact: dice totals, coin-pattern waiting times, reroll games, Kelly betting, fair "
+                            + "gambler's ruin, Bayes with counts, two-card draws, variance of dice sums.\n"
+                            + "Estimate: at least one six, birthdays, 100 coin flips, coupon collector, Bayes with "
+                            + "rates, aces in a hand, biased gambler's ruin, expected maximum.\n"
+                            + "Each question says which kind it is. Percentage answers are typed as a number "
+                            + "(37.5 for 37.5%)."
                           : "Look at the differences first, then the differences of those. If they jump about, "
                             + "try odd and even places separately, or a rule using the previous two terms."
                     color: Theme.textMuted
