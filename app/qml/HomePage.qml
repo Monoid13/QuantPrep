@@ -54,8 +54,8 @@ Page {
             tag: "TEST"
             glyph: "80"
             tint: Theme.orange
-            subtitle: "80 hard mental-maths questions in 8 minutes: decimals, fractions, percentages, "
-                      + "multi-step sums. A new random paper every time."
+            subtitle: "80 multiple-choice mental-maths questions in 8 minutes: decimals, fractions, "
+                      + "percentages, multi-step sums. A new random paper every time."
             stat: {
                 StatsStore.revision
                 return StatsStore.hasScores("eighty")

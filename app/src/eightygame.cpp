@@ -1,13 +1,7 @@
 #include "eightygame.h"
 
-#include "quantcore/answer_check.hpp"
-
 #include <QSettings>
 #include <QVariantMap>
-
-namespace {
-const QString kMinus = QStringLiteral("−");
-}
 
 EightyGame::EightyGame(QObject* parent)
     : TimedGame(parent)
@@ -44,43 +38,28 @@ void EightyGame::start()
 {
     paper_ = qp::generateEightyPaper(rng_, kQuestions);
     results_.clear();
-    input_.clear();
-    emit inputChanged();
     emit progressChanged();
     beginClock();
 }
 
-void EightyGame::pressKey(const QString& key)
+QStringList EightyGame::choices() const
 {
-    if (!running())
-        return;
-    if (key == QLatin1String("back")) {
-        input_.chop(1);
-    } else if (key == QLatin1String("clear")) {
-        input_.clear();
-    } else if (key == QLatin1String("-")) {
-        input_ = input_.startsWith(kMinus) ? input_.mid(1) : kMinus + input_;
-    } else if (key == QLatin1String(".")) {
-        if (input_.contains(QLatin1Char('.')))
-            return;
-        input_ += (input_.isEmpty() || input_ == kMinus) ? QStringLiteral("0.") : QStringLiteral(".");
-    } else if (key.size() == 1 && key.at(0).isDigit()) {
-        if (input_.size() >= 14)
-            return;
-        input_ += key;
-    } else {
-        return;
-    }
-    emit inputChanged();
+    QStringList list;
+    if (results_.size() < paper_.size())
+        for (const qp::Rational& r : paper_[results_.size()].choices)
+            list << QString::fromStdString(qp::formatEightyNumber(r));
+    return list;
 }
 
-void EightyGame::submit()
+void EightyGame::choose(int index)
 {
-    if (!running() || input_.isEmpty() || input_ == kMinus || results_.size() >= paper_.size())
+    if (!running() || results_.size() >= paper_.size())
         return;
-    const auto value = qp::parseNumber(input_.toStdString());
-    const bool right = value && *value == paper_[results_.size()].answer;
-    record(right ? Verdict::Correct : Verdict::Wrong, input_);
+    const qp::EightyQuestion& q = paper_[results_.size()];
+    if (index < 0 || index >= static_cast<int>(q.choices.size()))
+        return;
+    record(index == q.correct ? Verdict::Correct : Verdict::Wrong,
+           QString::fromStdString(qp::formatEightyNumber(q.choices[static_cast<std::size_t>(index)])));
 }
 
 void EightyGame::skip()
@@ -93,8 +72,6 @@ void EightyGame::skip()
 void EightyGame::record(Verdict verdict, const QString& given)
 {
     results_.push_back({verdict, given});
-    input_.clear();
-    emit inputChanged();
     emit progressChanged();
     emit answered(verdict == Verdict::Correct ? QStringLiteral("correct")
                   : verdict == Verdict::Wrong ? QStringLiteral("wrong")

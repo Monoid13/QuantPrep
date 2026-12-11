@@ -40,24 +40,17 @@ Page {
     Keys.onPressed: (event) => {
         if (!game.running)
             return
-        const t = event.text
-        if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
-            game.pressKey(String(event.key - Qt.Key_0))
-        } else if (t === "." || t === ",") {
-            game.pressKey(".")
-        } else if (t === "-" || t === "\u2212") {
-            game.pressKey("-")
-        } else if (event.key === Qt.Key_Backspace) {
-            game.pressKey("back")
-        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            game.submit()
-        } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Space) {
+        // 1-5 or A-E pick a choice; Space or Tab skips.
+        if (event.key >= Qt.Key_1 && event.key <= Qt.Key_5)
+            game.choose(event.key - Qt.Key_1)
+        else if (event.key >= Qt.Key_A && event.key <= Qt.Key_E)
+            game.choose(event.key - Qt.Key_A)
+        else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Space)
             game.skip()
-        } else if (event.key === Qt.Key_Escape) {
+        else if (event.key === Qt.Key_Escape)
             game.stop()
-        } else {
+        else
             return
-        }
         event.accepted = true
     }
 
@@ -69,8 +62,8 @@ Page {
         PageColumn {
             Label {
                 Layout.fillWidth: true
-                text: "80 mental-maths questions in 8 minutes, in the style of trading-firm numerical tests. "
-                      + "No calculator, no going back. Type each answer and press OK, or skip it."
+                text: "80 multiple-choice mental-maths questions in 8 minutes, in the style of trading-firm "
+                      + "numerical tests. No calculator, no going back. Tap one of the five answers, or skip."
                 color: Theme.textMuted
                 wrapMode: Text.WordWrap
             }
@@ -79,16 +72,17 @@ Page {
                 title: "What comes up"
                 Label {
                     Layout.fillWidth: true
-                    text: "A fresh random paper every time, ten of each: two-digit multiplication, decimal "
-                          + "products, division with decimals, adding and subtracting decimals, percentages, "
-                          + "fractions, multi-step sums (some negative) and squares."
+                    text: "A fresh random paper every time, ten of each: multiplication, decimal products, "
+                          + "division, adding and subtracting decimals, percentages, fractions, multi-step sums "
+                          + "and squares."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "Answers are exact: type 0.375, not .38. Use − for negative answers."
+                    text: "The wrong choices are near misses: one off in the last digit, a slipped decimal "
+                          + "point, swapped digits or the wrong sign. Work it out rather than guessing."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
@@ -193,41 +187,27 @@ Page {
                         font.pixelSize: 12
                     }
 
-                    Item {
+                    Rectangle {
+                        id: questionCard
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.minimumHeight: 48
+                        Layout.minimumHeight: 64
+                        radius: Theme.radius
+                        color: Theme.surface
+                        border.color: Theme.border
 
                         Label {
-                            id: questionLabel
                             anchors.centerIn: parent
-                            width: parent.width
+                            width: parent.width - 24
                             horizontalAlignment: Text.AlignHCenter
                             text: game.question
-                            font.pixelSize: Math.max(28, Math.min(52, parent.height * 0.4, play.width * 0.09))
+                            font.pixelSize: Math.max(26, Math.min(48, parent.height * 0.4, play.width * 0.09))
                             font.bold: true
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: 18
                             color: Theme.text
                         }
-                    }
-
-                    Rectangle {
-                        id: feedback
-                        Layout.fillWidth: true
-                        implicitHeight: Math.max(48, Math.min(64, play.height * 0.09))
-                        radius: 12
-                        color: Theme.surface
-                        border.color: Theme.accent
-                        border.width: 2
-                        Label {
-                            anchors.centerIn: parent
-                            text: game.input === "" ? "Answer" : game.input
-                            color: game.input === "" ? Theme.textMuted : Theme.text
-                            font.pixelSize: Math.min(30, parent.height * 0.5)
-                            font.bold: game.input !== ""
-                        }
-                        // A tinted overlay flashes the verdict, so the box keeps its own colour binding.
+                        // A tinted overlay flashes the verdict of the last answer.
                         Rectangle {
                             id: feedbackFlash
                             anchors.fill: parent
@@ -236,24 +216,73 @@ Page {
                         }
                         SequentialAnimation {
                             id: flash
-                            PropertyAction { target: feedbackFlash; property: "opacity"; value: 0.4 }
-                            PauseAnimation { duration: 140 }
+                            PropertyAction { target: feedbackFlash; property: "opacity"; value: 0.35 }
+                            PauseAnimation { duration: 120 }
                             NumberAnimation { target: feedbackFlash; property: "opacity"; to: 0; duration: 220 }
                         }
                     }
                 }
 
-                AnswerKeypad {
+                // Five choices, then Skip.
+                ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: play.wide
                     Layout.maximumWidth: play.wide ? play.width * 0.45 : 480
-                    Layout.preferredHeight: play.wide ? -1 : Math.max(220, Math.min(340, play.height * 0.45))
+                    Layout.preferredHeight: play.wide ? -1 : Math.max(300, Math.min(420, play.height * 0.56))
                     Layout.alignment: Qt.AlignHCenter
-                    rowSpacing: play.height < 420 ? 6 : 8
-                    columnSpacing: rowSpacing
-                    onKeyTapped: (key) => game.pressKey(key)
-                    onSubmitted: game.submit()
-                    onSkipped: game.skip()
+                    spacing: play.height < 520 ? 6 : 8
+
+                    Repeater {
+                        model: game.choices
+                        AbstractButton {
+                            id: choice
+                            required property string modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 44
+                            onPressed: game.choose(index) // on press: speed matters
+                            background: Rectangle {
+                                radius: 12
+                                color: choice.down ? Theme.border : Theme.surface
+                                border.color: Theme.border
+                            }
+                            contentItem: RowLayout {
+                                spacing: 12
+                                Rectangle {
+                                    Layout.leftMargin: 10
+                                    implicitWidth: 30
+                                    implicitHeight: 30
+                                    radius: 15
+                                    color: Theme.tint(Theme.orange, 0.15)
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: "ABCDE"[choice.index]
+                                        color: Theme.orange
+                                        font.bold: true
+                                        font.pixelSize: 14
+                                    }
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: choice.modelData
+                                    font.pixelSize: Math.max(18, Math.min(26, choice.height * 0.42))
+                                    font.bold: true
+                                    color: Theme.text
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+
+                    AccentButton {
+                        Layout.fillWidth: true
+                        implicitHeight: 44
+                        outlined: true
+                        font.pixelSize: 15
+                        text: "Skip"
+                        onClicked: game.skip()
+                    }
                 }
             }
         }

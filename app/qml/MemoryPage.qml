@@ -341,17 +341,116 @@ Page {
                     visible: page.mode === "digits"
                     spacing: 10
                     Item {
+                        id: digitStage
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Label {
+                        Layout.minimumHeight: 150
+
+                        // Showing: one digit at a time on a card, with a dot per digit below.
+                        ColumnLayout {
                             anchors.centerIn: parent
-                            text: page.phase === "show" ? (page.shownDigit >= 0 ? page.digits[page.shownDigit] : "")
-                                  : page.phase === "feedback" ? page.digits
-                                  : page.typed.replace(/(.)/g, "$1 ").trim() + (page.typed.length < page.digits.length ? " _" : "")
-                            font.pixelSize: page.phase === "show" ? 96 : 34
-                            font.bold: true
-                            font.letterSpacing: 2
-                            color: page.phase === "feedback" ? (page.lastCorrect ? Theme.accent : Theme.danger) : Theme.text
+                            visible: page.phase === "show"
+                            spacing: 16
+                            Rectangle {
+                                id: digitCard
+                                Layout.alignment: Qt.AlignHCenter
+                                implicitWidth: Math.min(150, digitStage.height * 0.6)
+                                implicitHeight: implicitWidth * 1.2
+                                radius: 20
+                                color: page.shownDigit >= 0 ? Theme.surfaceHigh : Theme.surface
+                                border.color: page.shownDigit >= 0 ? Theme.accent : Theme.border
+                                border.width: 2
+                                Label {
+                                    id: bigDigit
+                                    anchors.centerIn: parent
+                                    text: page.shownDigit >= 0 ? page.digits[page.shownDigit] : ""
+                                    font.pixelSize: digitCard.height * 0.62
+                                    font.bold: true
+                                    color: Theme.text
+                                    onTextChanged: if (bigDigit.text !== "") pop.restart()
+                                    NumberAnimation on scale { id: pop; from: 0.7; to: 1; duration: 140; easing.type: Easing.OutBack; running: false }
+                                }
+                            }
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 6
+                                Repeater {
+                                    model: page.digits.length
+                                    Rectangle {
+                                        required property int index
+                                        width: 10
+                                        height: 10
+                                        radius: 5
+                                        color: index < digitTimer.step ? Theme.accent : Theme.surfaceHigh
+                                        border.color: Theme.border
+                                    }
+                                }
+                            }
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: "Digit " + Math.max(1, digitTimer.step) + " of " + page.digits.length
+                                color: Theme.textMuted
+                                font.pixelSize: 13
+                            }
+                        }
+
+                        // Typing and feedback: one box per digit.
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            width: parent.width
+                            visible: page.phase !== "show"
+                            spacing: 10
+                            Row {
+                                id: slots
+                                Layout.alignment: Qt.AlignHCenter
+                                readonly property int count: page.digits.length
+                                spacing: count > 9 ? 4 : 6
+                                readonly property real box: Math.min(52, (digitStage.width - spacing * (count - 1)) / Math.max(1, count))
+                                Repeater {
+                                    model: slots.count
+                                    ColumnLayout {
+                                        required property int index
+                                        readonly property string want: page.digits[index]
+                                        readonly property string got: index < page.typed.length ? page.typed[index] : ""
+                                        readonly property bool reveal: page.phase === "feedback"
+                                        readonly property bool matches: got === want
+                                        readonly property bool current: page.phase === "recall" && index === page.typed.length
+                                        spacing: 2
+                                        Rectangle {
+                                            implicitWidth: slots.box
+                                            implicitHeight: slots.box * 1.25
+                                            radius: 10
+                                            color: parent.reveal ? Theme.tint(parent.matches ? Theme.accent : Theme.danger, 0.18)
+                                                                 : parent.got !== "" ? Theme.surfaceHigh : Theme.surface
+                                            border.color: parent.reveal ? (parent.matches ? Theme.accent : Theme.danger)
+                                                          : parent.current ? Theme.accent : Theme.border
+                                            border.width: parent.current || parent.reveal ? 2 : 1
+                                            Label {
+                                                anchors.centerIn: parent
+                                                text: parent.parent.reveal ? parent.parent.want : parent.parent.got
+                                                font.pixelSize: slots.box * 0.6
+                                                font.bold: true
+                                                color: Theme.text
+                                            }
+                                        }
+                                        // Under a wrong box, what was typed there.
+                                        Label {
+                                            Layout.alignment: Qt.AlignHCenter
+                                            text: parent.reveal && !parent.matches ? (parent.got === "" ? "–" : parent.got) : " "
+                                            color: Theme.danger
+                                            font.pixelSize: 12
+                                            font.strikeout: parent.reveal && !parent.matches && parent.got !== ""
+                                        }
+                                    }
+                                }
+                            }
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: page.phase === "recall" ? page.typed.length + " of " + page.digits.length + " typed"
+                                      : page.lastCorrect ? "All " + page.digits.length + " right" : "The correct digits are shown"
+                                color: page.phase === "feedback" ? (page.lastCorrect ? Theme.accent : Theme.danger) : Theme.textMuted
+                                font.pixelSize: 13
+                            }
                         }
                     }
                     NumericKeypad {

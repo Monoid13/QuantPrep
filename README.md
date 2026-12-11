@@ -9,12 +9,13 @@ It runs on Android and iOS, and on desktop for development.
 with configurable operand ranges and duration. There is no submit button: the next problem appears as soon as you
 type the right answer. Results show your average time per operation and your slowest problems.
 
-**80 in 8.** A hard mental-maths paper in the style of trading-firm numerical tests: 80 questions in 8 minutes,
-no calculator, no going back. Every attempt is a new random paper with ten questions from each topic: two-digit
-multiplication, decimal products, division with decimals, adding and subtracting decimals, percentages, fractions,
-multi-step sums (some with negative answers) and squares. Answers are typed exactly; skip what you can't do
-quickly, because with negative marking on (the default) a wrong answer costs a point. Results break the paper down by
-topic and list every wrong or skipped question with its answer.
+**80 in 8.** A mental-maths paper in the style of trading-firm numerical tests: 80 multiple-choice questions in
+8 minutes, no calculator, no going back. Every attempt is a new random paper with ten questions from each topic:
+multiplication, decimal products, division, adding and subtracting decimals, percentages, fractions, multi-step
+sums and squares. Each question offers five answers whose wrong ones are near misses (one off in the last digit, a
+slipped decimal point, swapped digits, the wrong sign), so it pays to work it out. With negative marking on (the
+default) a wrong answer costs a point, so skip what you can't do quickly. Results break the paper down by topic and
+list every wrong or skipped question with its answer.
 
 **Number Sequences.** 20 next-term puzzles in 10 minutes, randomly generated: second differences, interleaved
 sequences, Fibonacci-style recurrences, alternating operations, shifted squares and cubes, differences that are
