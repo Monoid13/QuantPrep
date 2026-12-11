@@ -32,6 +32,16 @@ jobs:
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" "platforms;android-34" "build-tools;34.0.0" > /dev/null
           echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
+      # Keep Gradle's downloads between runs: Maven Central sometimes rate-limits fresh downloads (HTTP 429).
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-qt${{ env.QT_VERSION }}-${{ hashFiles('app/android/**') }}
+          restore-keys: gradle-${{ runner.os }}-qt${{ env.QT_VERSION }}-
+
       - name: Install Qt
         run: |
           pip install "aqtinstall==3.2.*"
@@ -82,7 +92,12 @@ jobs:
             -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
             -DQT_ANDROID_SIGN_APK=ON \
             -DQUANTPREP_VERSION_CODE=${{ github.run_number }}
-          cmake --build build-android --target apk -j"$(nproc)"
+          # Retry if a dependency download is rate-limited; anything else fails on the last attempt.
+          for attempt in 1 2 3; do
+            cmake --build build-android --target apk -j"$(nproc)" && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "APK build failed (attempt $attempt), retrying in 60 s"; sleep 60
+          done
           APK=$(find build-android -name '*.apk' -path '*release*' ! -name '*unsigned*' | head -n1)
           test -n "$APK"
           cp "$APK" "QuantPrep-${APP_VERSION}-android-arm64.apk"
