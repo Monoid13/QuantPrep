@@ -19,7 +19,7 @@ Page {
     property bool lastCorrect: false
 
     // Grid round
-    property int gridSize: 4
+    readonly property int gridSize: 8   // always 8 × 8
     property var targets: []       // cell indices
     property var tapped: []
     property int wrongCell: -1
@@ -57,7 +57,6 @@ Page {
 
     function nextRound() {
         if (mode === "grid") {
-            gridSize = length <= 5 ? 4 : length <= 9 ? 5 : 6
             const cells = []
             for (let i = 0; i < gridSize * gridSize; ++i)
                 cells.push(i)
@@ -193,7 +192,7 @@ Page {
                 spacing: 8
                 Repeater {
                     model: [
-                        { id: "grid", name: "Grid", about: "Squares light up for a moment. Tap them all once they go dark." },
+                        { id: "grid", name: "Grid", about: "Squares light up on an 8 × 8 grid for a moment. Tap them all once they go dark." },
                         { id: "digits", name: "Digit span", about: "Digits flash one at a time. Type them back in order." }
                     ]
                     Rectangle {
@@ -296,8 +295,8 @@ Page {
                         height: side
                         anchors.centerIn: parent
                         columns: page.gridSize
-                        rowSpacing: 8
-                        columnSpacing: 8
+                        rowSpacing: 5
+                        columnSpacing: 5
                         Repeater {
                             model: page.gridSize * page.gridSize
                             Rectangle {
@@ -308,7 +307,7 @@ Page {
                                                             || (page.phase === "feedback" && target)
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                radius: 10
+                                radius: 6
                                 color: index === page.wrongCell ? Theme.danger
                                        : lit ? (page.phase === "feedback" && page.tapped.indexOf(index) < 0 ? Theme.tint(Theme.accent, 0.4) : Theme.accent)
                                        : Theme.surface
