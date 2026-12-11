@@ -5,6 +5,7 @@
 #include <QSet>
 #include <QJsonObject>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
@@ -39,9 +40,13 @@ struct QuestionRecord {
     bool starred = false;
     QString note;
     QHash<QString, QVector<StoredHighlight>> highlights; // keyed by field: "question" or "solution"
+    QStringList photos; // file names in the photos folder, oldest first
 
     int highlightCount() const;
-    bool isEmpty() const { return status.isEmpty() && !starred && note.isEmpty() && highlightCount() == 0; }
+    bool isEmpty() const
+    {
+        return status.isEmpty() && !starred && note.isEmpty() && highlightCount() == 0 && photos.isEmpty();
+    }
 };
 
 // Interview question bank. Questions come from the bundled data/questions.json
@@ -65,6 +70,8 @@ class QuestionBank : public QAbstractListModel {
     Q_PROPERTY(QString categoryFilter READ categoryFilter WRITE setCategoryFilter NOTIFY filterChanged)
     Q_PROPERTY(QString difficultyFilter READ difficultyFilter WRITE setDifficultyFilter NOTIFY filterChanged)
     Q_PROPERTY(QString statusFilter READ statusFilter WRITE setStatusFilter NOTIFY filterChanged)
+    // True when the app was built with Qt Multimedia, so photos can be taken in the app.
+    Q_PROPERTY(bool cameraSupported READ cameraSupported CONSTANT)
 
 public:
     enum Role {
@@ -82,6 +89,7 @@ public:
         StarredRole,
         HighlightCountRole,
         HasNoteRole,
+        PhotoCountRole,
     };
     Q_ENUM(Role)
 
@@ -142,6 +150,16 @@ public:
     Q_INVOKABLE void highlight(const QString& id, const QString& field, int start, int end, int color);
     Q_INVOKABLE void clearHighlights(const QString& id);
 
+    // Photos of working or answers, kept in the app's own folder. photos() returns file URLs.
+    Q_INVOKABLE QList<QUrl> photos(const QString& id) const;
+    // Copies an image (a file or content URL from the picker, or a camera capture) into the photos
+    // folder, upright and at most 2048 px on its longer side. Returns an error message, or "".
+    Q_INVOKABLE QString addPhoto(const QString& id, const QUrl& source);
+    Q_INVOKABLE void removePhoto(const QString& id, const QUrl& photo);
+    // A file path the camera can save a new capture to.
+    Q_INVOKABLE QString newCapturePath() const;
+    bool cameraSupported() const;
+
     // Returns "correct", "close" or "wrong" (or "" when the question has no answer).
     Q_INVOKABLE QString checkAnswer(const QString& id, const QString& attempt) const;
 
@@ -173,6 +191,7 @@ private:
     void reanchorHighlights();
     void recordChanged(const QString& id, const QVector<int>& roles);
     QString dataDir() const;
+    QString photosDir() const;
 
     QVector<QuestionItem> items_;
     QVector<int> visible_;

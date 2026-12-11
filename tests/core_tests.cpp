@@ -1,11 +1,16 @@
 #include "quantcore/answer_check.hpp"
 #include "quantcore/balloon.hpp"
 #include "quantcore/eighty.hpp"
+#include "quantcore/etfsim.hpp"
+#include "quantcore/market.hpp"
+#include "quantcore/probability.hpp"
+#include "quantcore/sequences.hpp"
 #include "quantcore/arithmetic.hpp"
 #include "quantcore/highlights.hpp"
 #include "quantcore/rational.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -226,6 +231,127 @@ void testEighty()
     check(qp::formatEightyNumber(qp::Rational(13, 8)) == "1.625", "decimals print exactly");
 }
 
+void testSequences()
+{
+    qp::Random rng(11);
+    for (int i = 0; i < 300; ++i) {
+        const auto set = qp::generateSequenceSet(rng, 20);
+        check(set.size() == 20, "20 sequence puzzles");
+        for (const auto& p : set) {
+            check(p.shown.size() >= 6, "at least six terms shown");
+            check(!p.rule.empty(), "every puzzle explains its rule");
+            check(std::llabs(p.answer) < 100000, "answers stay manageable");
+        }
+    }
+    // A known rule: sum of previous two.
+    bool sawFib = false;
+    for (int i = 0; i < 500 && !sawFib; ++i) {
+        const auto p = qp::generateSequence(rng);
+        if (p.rule == "Each term is the sum of the previous two.") {
+            const auto n = p.shown.size();
+            check(p.answer == p.shown[n - 1] + p.shown[n - 2], "Fibonacci-like answer");
+            sawFib = true;
+        }
+    }
+    check(sawFib, "Fibonacci-like puzzles appear");
+}
+
+void testProbability()
+{
+    check(std::abs(qp::choose(52, 5) - 2598960.0) < 0.5, "C(52,5)");
+    check(std::abs(qp::expectedTossesForPattern("HH") - 6) < 1e-9, "HH takes 6 tosses");
+    check(std::abs(qp::expectedTossesForPattern("HT") - 4) < 1e-9, "HT takes 4 tosses");
+    check(std::abs(qp::expectedTossesForPattern("HTH") - 10) < 1e-9, "HTH takes 10 tosses");
+    check(std::abs(qp::expectedTossesForPattern("HHH") - 14) < 1e-9, "HHH takes 14 tosses");
+    check(std::abs(qp::rerollValue(6, 0) - 3.5) < 1e-9, "die is worth 3.5");
+    check(std::abs(qp::rerollValue(6, 1) - 4.25) < 1e-9, "one reroll is worth 4.25");
+    check(std::abs(qp::rerollValue(6, 2) - 14.0 / 3.0) < 1e-9, "two rerolls are worth 4.67");
+
+    qp::Random rng(5);
+    for (int i = 0; i < 200; ++i) {
+        for (const auto& q : qp::generateProbabilitySet(rng, 15)) {
+            check(!q.text.empty() && !q.explanation.empty(), "question and explanation");
+            check(std::isfinite(q.answer), "finite answer: " + q.text);
+            if (q.percent)
+                check(q.answer >= 0.0 && q.answer <= 100.0, "percentages in range: " + q.text);
+            check(q.tight > 0 && q.loose >= q.tight, "tolerances ordered");
+            check(qp::gradeEstimate(q, q.answer) == qp::EstimateGrade::Exact, "the answer scores full marks");
+            check(qp::gradeEstimate(q, q.answer + (q.tight + q.loose) / 2) == qp::EstimateGrade::Close, "near misses score half");
+            check(qp::gradeEstimate(q, q.answer + q.loose * 2 + 1) == qp::EstimateGrade::Wrong, "far misses score nothing");
+        }
+    }
+}
+
+void testMarket()
+{
+    qp::Random rng(21);
+    double fairQuoting = 0.0, badQuoting = 0.0;
+    const int games = 3000;
+    for (int g = 0; g < games; ++g) {
+        qp::MarketGame good, bad;
+        good.start(rng);
+        bad.start(rng);
+        check(!good.quote(rng, 10, 10 + good.scenario().maxWidth + 1), "too wide a quote is refused");
+        while (!good.finished()) {
+            const double f = good.fairValue();
+            const double w = good.scenario().kind == qp::MarketScenario::Kind::Dice ? 1.5 : 3.0;
+            check(good.quote(rng, f - w / 2, f + w / 2), "valid quote accepted");
+        }
+        while (!bad.finished()) {
+            const double f = bad.fairValue() + 4.0; // persistently too high
+            bad.quote(rng, f - 0.5, f + 0.5);
+        }
+        check(static_cast<int>(good.history().size()) == good.scenario().items, "one round per item");
+        check(std::abs(good.fairValue() - good.trueValue()) < 1e-9, "fair value is exact once all is revealed");
+        fairQuoting += good.finalPnl();
+        badQuoting += bad.finalPnl();
+    }
+    check(fairQuoting / games > 0.5, "quoting around fair value makes money on average");
+    check(badQuoting / games < -2.0, "quoting off fair value loses on average");
+}
+
+void testEtfSim()
+{
+    qp::Random rng(9);
+    qp::EtfSim sim;
+    sim.start(rng);
+    check(sim.trade(qp::EtfSim::kEtf, true), "can buy the ETF");
+    for (int i = 0; i < qp::EtfSim::kStocks; ++i)
+        check(sim.trade(i, false), "can sell a stock");
+    for (int i = 0; i < qp::EtfSim::kStocks; ++i)
+        check(sim.delta(i) == 0, "ETF against the basket is hedged");
+    for (int i = 0; i < 20; ++i)
+        sim.trade(0, true);
+    check(sim.position(0) == qp::EtfSim::kPositionLimit, "position limit holds");
+
+    // An arbitrageur that only trades when the ETF is clear of the basket should make money.
+    double total = 0.0;
+    for (int run = 0; run < 100; ++run) {
+        qp::EtfSim s;
+        s.start(rng);
+        for (int t = 0; t < 480; ++t) {
+            s.tick(rng);
+            const auto etf = s.quote(qp::EtfSim::kEtf);
+            const auto basket = s.basket();
+            if (etf.ask < basket.bid && s.position(qp::EtfSim::kEtf) < qp::EtfSim::kPositionLimit) {
+                s.trade(qp::EtfSim::kEtf, true);
+                for (int i = 0; i < qp::EtfSim::kStocks; ++i)
+                    s.trade(i, false);
+            } else if (etf.bid > basket.ask && s.position(qp::EtfSim::kEtf) > -qp::EtfSim::kPositionLimit) {
+                s.trade(qp::EtfSim::kEtf, false);
+                for (int i = 0; i < qp::EtfSim::kStocks; ++i)
+                    s.trade(i, true);
+            }
+            check(s.quote(0).bid < s.quote(0).ask && s.quote(qp::EtfSim::kEtf).bid < s.quote(qp::EtfSim::kEtf).ask, "quotes are not crossed");
+        }
+        for (int i = 0; i < qp::EtfSim::kStocks; ++i)
+            check(s.delta(i) == 0, "the arbitrageur stays hedged");
+        total += s.pnlIfClosed();
+    }
+    check(total / 100 > 0, "arbitrage pays on average");
+    std::cout << "etf arb average $" << total / 100 << "\n";
+}
+
 } // namespace
 
 int main()
@@ -236,6 +362,10 @@ int main()
     testHighlights();
     testBalloons();
     testEighty();
+    testSequences();
+    testProbability();
+    testMarket();
+    testEtfSim();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }

@@ -236,37 +236,17 @@ Page {
                     }
                 }
 
-                GridLayout {
-                    id: pad
+                AnswerKeypad {
                     Layout.fillWidth: true
                     Layout.fillHeight: play.wide
                     Layout.maximumWidth: play.wide ? play.width * 0.45 : 480
                     Layout.preferredHeight: play.wide ? -1 : Math.max(220, Math.min(340, play.height * 0.45))
                     Layout.alignment: Qt.AlignHCenter
-                    columns: 4
                     rowSpacing: play.height < 420 ? 6 : 8
                     columnSpacing: rowSpacing
-
-                    Repeater {
-                        // Phone layout, with the editing keys down the right.
-                        model: ["1", "2", "3", "back", "4", "5", "6", "-", "7", "8", "9", ".",
-                                "skip", "0", "clear", "ok"]
-                        KeypadButton {
-                            required property string modelData
-                            readonly property var labels: ({ back: "⌫", "-": "−", skip: "Skip", clear: "C", ok: "OK" })
-                            label: labels[modelData] !== undefined ? labels[modelData] : modelData
-                            emphasised: !/^[0-9]$/.test(modelData) && modelData !== "ok"
-                            primary: modelData === "ok"
-                            onTapped: {
-                                if (modelData === "ok")
-                                    game.submit()
-                                else if (modelData === "skip")
-                                    game.skip()
-                                else
-                                    game.pressKey(modelData)
-                            }
-                        }
-                    }
+                    onKeyTapped: (key) => game.pressKey(key)
+                    onSubmitted: game.submit()
+                    onSkipped: game.skip()
                 }
             }
         }

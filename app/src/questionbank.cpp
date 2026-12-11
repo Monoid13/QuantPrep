@@ -7,7 +7,11 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QDateTime>
+#include <QFileInfo>
 #include <QGuiApplication>
+#include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -75,6 +79,85 @@ QString QuestionBank::dataDir() const
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dir);
     return dir;
+}
+
+QString QuestionBank::photosDir() const
+{
+    const QString dir = dataDir() + QStringLiteral("/photos");
+    QDir().mkpath(dir);
+    return dir;
+}
+
+bool QuestionBank::cameraSupported() const
+{
+#ifdef QUANTPREP_HAS_CAMERA
+    return true;
+#else
+    return false;
+#endif
+}
+
+QList<QUrl> QuestionBank::photos(const QString& id) const
+{
+    QList<QUrl> list;
+    const QString dir = photosDir();
+    for (const QString& name : records_.value(id).photos)
+        list << QUrl::fromLocalFile(dir + QLatin1Char('/') + name);
+    return list;
+}
+
+QString QuestionBank::newCapturePath() const
+{
+    return photosDir() + QStringLiteral("/capture-%1.jpg").arg(QDateTime::currentMSecsSinceEpoch());
+}
+
+QString QuestionBank::addPhoto(const QString& id, const QUrl& source)
+{
+    if (indexOf(id) < 0)
+        return QStringLiteral("Question not found.");
+    // Pickers on Android hand back content:// URLs, which QFile and QImageReader can open as strings.
+    const QString path = source.isLocalFile() ? source.toLocalFile() : source.toString();
+    const QString dir = photosDir();
+    const QString base = QStringLiteral("q-%1-%2")
+                             .arg(QString::fromLatin1(QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha1).toHex().left(10)))
+                             .arg(QDateTime::currentMSecsSinceEpoch());
+
+    QImageReader reader(path);
+    reader.setAutoTransform(true); // apply the camera's EXIF rotation once, so the stored image is upright
+    QImage image = reader.read();
+    QString name;
+    if (!image.isNull()) {
+        constexpr int kMaxSide = 2048;
+        if (std::max(image.width(), image.height()) > kMaxSide)
+            image = image.scaled(kMaxSide, kMaxSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        name = base + QStringLiteral(".jpg");
+        if (!image.save(dir + QLatin1Char('/') + name, "JPG", 88))
+            return QStringLiteral("Could not save the photo.");
+    } else {
+        // Not an image Qt can decode (HEIC on some phones): keep the original file as it is.
+        const QString suffix = QFileInfo(source.fileName()).suffix().toLower();
+        name = base + QLatin1Char('.') + (suffix.isEmpty() ? QStringLiteral("jpg") : suffix);
+        if (!QFile::copy(path, dir + QLatin1Char('/') + name))
+            return QStringLiteral("Could not read that image.");
+    }
+    // A camera capture was only a temporary file in the photos folder.
+    if (source.isLocalFile() && QFileInfo(path).absolutePath() == QFileInfo(dir).absoluteFilePath()
+        && QFileInfo(path).fileName().startsWith(QLatin1String("capture-")))
+        QFile::remove(path);
+
+    records_[id].photos << name;
+    recordChanged(id, {PhotoCountRole});
+    return {};
+}
+
+void QuestionBank::removePhoto(const QString& id, const QUrl& photo)
+{
+    const QString name = QFileInfo(photo.toLocalFile()).fileName();
+    if (!records_.contains(id) || !records_[id].photos.contains(name))
+        return;
+    records_[id].photos.removeAll(name);
+    QFile::remove(photosDir() + QLatin1Char('/') + name);
+    recordChanged(id, {PhotoCountRole});
 }
 
 QString QuestionBank::storagePath() const
@@ -304,6 +387,8 @@ QVariant QuestionBank::data(const QModelIndex& index, int role) const
         return records_.value(q.id).highlightCount();
     case HasNoteRole:
         return !records_.value(q.id).note.trimmed().isEmpty();
+    case PhotoCountRole:
+        return static_cast<int>(records_.value(q.id).photos.size());
     default:
         return {};
     }
@@ -326,6 +411,7 @@ QHash<int, QByteArray> QuestionBank::roleNames() const
         {StarredRole, "starred"},
         {HighlightCountRole, "highlightCount"},
         {HasNoteRole, "hasNote"},
+        {PhotoCountRole, "photoCount"},
     };
 }
 
@@ -582,6 +668,8 @@ bool QuestionBank::removeQuestion(const QString& id)
         deleted_.insert(id);
     const bool userAdded = items_[i].userAdded;
     items_.removeAt(i);
+    for (const QString& name : records_.value(id).photos)
+        QFile::remove(photosDir() + QLatin1Char('/') + name);
     records_.remove(id);
     if (userAdded)
         saveUserQuestions();
@@ -854,6 +942,8 @@ void QuestionBank::loadProgress()
             if (!list.isEmpty())
                 r.highlights.insert(f.key(), list);
         }
+        for (const QJsonValue& v : o.value(QStringLiteral("photos")).toArray())
+            r.photos << v.toString();
         if (!r.isEmpty())
             records_.insert(it.key(), r);
     }
@@ -873,6 +963,8 @@ void QuestionBank::saveProgress() const
             o[QStringLiteral("starred")] = true;
         if (!r.note.isEmpty())
             o[QStringLiteral("note")] = r.note;
+        if (!r.photos.isEmpty())
+            o[QStringLiteral("photos")] = QJsonArray::fromStringList(r.photos);
         if (r.highlightCount() > 0) {
             QJsonObject fields;
             for (auto f = r.highlights.begin(); f != r.highlights.end(); ++f) {

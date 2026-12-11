@@ -36,7 +36,7 @@ jobs:
         run: |
           pip install "aqtinstall==3.2.*"
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$HOME/Qt"
-          aqt install-qt linux android "$QT_VERSION" android_arm64_v8a -O "$HOME/Qt"
+          aqt install-qt linux android "$QT_VERSION" android_arm64_v8a -O "$HOME/Qt" -m qtmultimedia
           echo "QT_HOST=$HOME/Qt/$QT_VERSION/gcc_64" >> "$GITHUB_ENV"
           echo "QT_ANDROID=$HOME/Qt/$QT_VERSION/android_arm64_v8a" >> "$GITHUB_ENV"
 
@@ -103,8 +103,12 @@ jobs:
 
             **What's inside**
             - **Zetamac Arithmetic:** the classic timed mental-maths drill, with results broken down by operation and your slowest problems.
+            - **80 in 8** and **Number Sequences:** timed tests in the style of trading-firm assessments, with a new random paper every time.
+            - **Probability & EV:** mid-to-hard probability questions with messy answers to estimate.
+            - **Market Making**, **ETF Arbitrage** and **Balloon Risk:** trading-interview games and a live arbitrage simulation.
+            - **Memory:** grid and digit-span memory games.
             - **Hold'em Lab poker:** play no-limit Texas Hold'em against bots, with a coach that grades every decision. Includes drills, a beginner's course, opening-range charts, stats and hand history.
-            - **Question Bank:** add your own interview questions, with highlighting, notes, stars and answer checking.
+            - **Question Bank:** add your own interview questions, with highlighting, notes, photos (camera or library), stars and answer checking.
 
             **Android:** download `QuantPrep-*-android-arm64.apk` on your phone, open it, and allow installing from this source when Android asks. Needs Android 9 or later on a 64-bit phone.
 
@@ -121,7 +125,7 @@ jobs:
         run: |
           pip3 install --break-system-packages "aqtinstall==3.2.*" || pip3 install "aqtinstall==3.2.*"
           python3 -m aqt install-qt mac desktop "$QT_VERSION" clang_64 -O "$HOME/Qt"
-          python3 -m aqt install-qt mac ios "$QT_VERSION" ios -O "$HOME/Qt"
+          python3 -m aqt install-qt mac ios "$QT_VERSION" ios -O "$HOME/Qt" -m qtmultimedia
           echo "QT_HOST=$HOME/Qt/$QT_VERSION/macos" >> "$GITHUB_ENV"
           echo "QT_IOS=$HOME/Qt/$QT_VERSION/ios" >> "$GITHUB_ENV"
 

@@ -25,7 +25,7 @@ Page {
         Label {
             width: Math.min(page.width - 96, 300)
             wrapMode: Text.WordWrap
-            text: "Zetamac, 80 in 8 and Balloon Risk scores and solved / review marks will be erased. "
+            text: "All game scores and solved / review marks will be erased. "
                   + "Stars, notes and highlights are kept."
         }
     }
@@ -66,100 +66,40 @@ Page {
             }
         }
 
-        SectionCard {
-            id: eightyCard
+        ScoreSection {
             title: "80 in 8"
-
-            readonly property bool hasAny: {
-                StatsStore.revision
-                return StatsStore.hasScores("eighty") || StatsStore.hasScores("eighty-nopenalty")
-            }
-
-            Label {
-                visible: !eightyCard.hasAny
-                text: "No papers sat yet."
-                color: Theme.textMuted
-            }
-            Repeater {
-                model: [{ key: "eighty", name: "Negative marking", color: Theme.accent },
-                        { key: "eighty-nopenalty", name: "No penalty", color: Theme.blue }]
-                ColumnLayout {
-                    required property var modelData
-                    readonly property bool has: { StatsStore.revision; return StatsStore.hasScores(modelData.key) }
-                    Layout.fillWidth: true
-                    visible: has
-                    spacing: 8
-                    Label { text: modelData.name; font.bold: true }
-                    RowLayout {
-                        spacing: 8
-                        StatTile {
-                            label: "Best"
-                            valueColor: modelData.color
-                            value: { StatsStore.revision; return StatsStore.best(modelData.key).toFixed(0) }
-                        }
-                        StatTile {
-                            label: "Avg (last 10)"
-                            value: { StatsStore.revision; return StatsStore.average(modelData.key, 10).toFixed(1) }
-                        }
-                        StatTile {
-                            label: "Played"
-                            value: { StatsStore.revision; return StatsStore.plays(modelData.key) }
-                        }
-                    }
-                    LineChart {
-                        Layout.fillWidth: true
-                        implicitHeight: 100
-                        series: { StatsStore.revision; return [{ values: StatsStore.recentScores(modelData.key, 30), color: modelData.color }] }
-                    }
-                }
-            }
+            entries: [{ key: "eighty", name: "Negative marking", color: Theme.accent },
+                      { key: "eighty-nopenalty", name: "No penalty", color: Theme.blue }]
         }
-
-        SectionCard {
-            id: balloonCard
+        ScoreSection {
+            title: "Number sequences"
+            entries: [{ key: "sequences", name: "", color: Theme.accent }]
+        }
+        ScoreSection {
+            title: "Probability & EV"
+            entries: [{ key: "probability", name: "", color: Theme.accent }]
+        }
+        ScoreSection {
+            title: "Market making (P&L)"
+            entries: [{ key: "market", name: "", color: Theme.accent }]
+            format: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(Math.abs(v) % 1 === 0 ? 0 : 1)
+            formatAverage: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1)
+        }
+        ScoreSection {
+            title: "ETF arbitrage (P&L)"
+            entries: [{ key: "etf", name: "", color: Theme.blue }]
+            format: (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(0)
+            formatAverage: (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(0)
+        }
+        ScoreSection {
             title: "Balloon Risk"
-
-            readonly property bool hasKnown: { StatsStore.revision; return StatsStore.hasScores("balloons") }
-            readonly property bool hasHidden: { StatsStore.revision; return StatsStore.hasScores("balloons-hidden") }
-
-            Label {
-                visible: !balloonCard.hasKnown && !balloonCard.hasHidden
-                text: "No games played yet."
-                color: Theme.textMuted
-            }
-            Repeater {
-                model: [{ key: "balloons", name: "Known odds", color: Theme.accent },
-                        { key: "balloons-hidden", name: "Hidden odds", color: Theme.orange }]
-                ColumnLayout {
-                    required property var modelData
-                    readonly property bool has: { StatsStore.revision; return StatsStore.hasScores(modelData.key) }
-                    Layout.fillWidth: true
-                    visible: has
-                    spacing: 8
-                    Label { text: modelData.name; font.bold: true }
-                    RowLayout {
-                        spacing: 8
-                        StatTile {
-                            label: "Best"
-                            valueColor: modelData.color
-                            value: { StatsStore.revision; return StatsStore.best(modelData.key).toFixed(0) }
-                        }
-                        StatTile {
-                            label: "Avg (last 10)"
-                            value: { StatsStore.revision; return StatsStore.average(modelData.key, 10).toFixed(1) }
-                        }
-                        StatTile {
-                            label: "Played"
-                            value: { StatsStore.revision; return StatsStore.plays(modelData.key) }
-                        }
-                    }
-                    LineChart {
-                        Layout.fillWidth: true
-                        implicitHeight: 100
-                        series: { StatsStore.revision; return [{ values: StatsStore.recentScores(modelData.key, 30), color: modelData.color }] }
-                    }
-                }
-            }
+            entries: [{ key: "balloons", name: "Known odds", color: Theme.accent },
+                      { key: "balloons-hidden", name: "Hidden odds", color: Theme.orange }]
+        }
+        ScoreSection {
+            title: "Memory"
+            entries: [{ key: "memory-grid", name: "Grid", color: Theme.accent },
+                      { key: "memory-digits", name: "Digit span", color: Theme.blue }]
         }
 
         SectionCard {

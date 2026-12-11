@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import QtQuick.Dialogs
+import QtCore
 import QuantPrep
 
 Page {
@@ -22,6 +24,7 @@ Page {
         return QuestionBank.get(questionId)
     }
     readonly property bool exists: q.questionId !== undefined
+    readonly property var photos: { QuestionBank.revision; return QuestionBank.photos(questionId) }
 
     property Component headerActions: Row {
         ToolButton {
@@ -85,6 +88,19 @@ Page {
 
     Component.onCompleted: loadNote()
     Component.onDestruction: saveNote()
+
+    FileDialog {
+        id: photoPicker
+        title: "Add a photo"
+        nameFilters: ["Images (*.jpg *.jpeg *.png *.heic *.webp *.gif *.bmp)"]
+        // On iOS, starting in the Pictures folder opens the photo library.
+        currentFolder: StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0]
+        onAccepted: {
+            const problem = QuestionBank.addPhoto(page.questionId, selectedFile)
+            page.toast = problem !== "" ? problem : "Photo added"
+            toastTimer.restart()
+        }
+    }
 
     Timer {
         id: noteTimer
@@ -287,6 +303,68 @@ Page {
                 placeholderText: "Working, key insight, follow-up questions…"
                 onTextChanged: if (!loading) noteTimer.restart()
                 onActiveFocusChanged: if (!activeFocus) page.saveNote()
+            }
+        }
+
+        SectionCard {
+            title: "Photos"
+            visible: page.exists
+            Label {
+                Layout.fillWidth: true
+                visible: page.photos.length === 0
+                text: "Snap your working on paper, or save a picture of the answer."
+                color: Theme.textMuted
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+            }
+            Flow {
+                Layout.fillWidth: true
+                visible: page.photos.length > 0
+                spacing: 8
+                Repeater {
+                    model: page.photos
+                    Rectangle {
+                        required property url modelData
+                        width: 96
+                        height: 96
+                        radius: 10
+                        color: Theme.surfaceHigh
+                        clip: true
+                        Image {
+                            anchors.fill: parent
+                            source: parent.modelData
+                            sourceSize.width: 192
+                            sourceSize.height: 192
+                            fillMode: Image.PreserveAspectCrop
+                            autoTransform: true
+                            asynchronous: true
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: page.StackView.view.push(Qt.resolvedUrl("PhotoViewerPage.qml"),
+                                                                { questionId: page.questionId, source: parent.modelData })
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                AccentButton {
+                    visible: QuestionBank.cameraSupported
+                    outlined: true
+                    implicitHeight: 44
+                    font.pixelSize: 14
+                    text: "Take photo"
+                    onClicked: page.StackView.view.push(Qt.resolvedUrl("CameraPage.qml"), { questionId: page.questionId })
+                }
+                AccentButton {
+                    outlined: true
+                    implicitHeight: 44
+                    font.pixelSize: 14
+                    text: "Add from photos"
+                    onClicked: photoPicker.open()
+                }
             }
         }
 
