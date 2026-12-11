@@ -331,19 +331,19 @@ Page {
 
             RowLayout {
                 spacing: 8
-                visible: { StatsStore.revision; return StatsStore.hasScores(page.statsKey) }
+                visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
                 StatTile {
                     label: "Best"
                     valueColor: Theme.accent
-                    value: { StatsStore.revision; return StatsStore.best(page.statsKey).toFixed(0) }
+                    value: StatsStore.revision >= 0 ? StatsStore.best(page.statsKey).toFixed(0) : ""
                 }
                 StatTile {
                     label: "Avg (last 10)"
-                    value: { StatsStore.revision; return StatsStore.average(page.statsKey, 10).toFixed(0) }
+                    value: StatsStore.revision >= 0 ? StatsStore.average(page.statsKey, 10).toFixed(0) : ""
                 }
                 StatTile {
                     label: "Played"
-                    value: { StatsStore.revision; return StatsStore.plays(page.statsKey) }
+                    value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
                 }
             }
 
@@ -727,7 +727,7 @@ Page {
                 title: "Recent scores"
                 LineChart {
                     Layout.fillWidth: true
-                    series: { StatsStore.revision; return [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.blue }] }
+                    series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.blue }] : []
                 }
             }
 

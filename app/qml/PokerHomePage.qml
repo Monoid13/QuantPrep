@@ -9,7 +9,7 @@ Page {
     title: "Hold'em Lab"
     background: Rectangle { color: Theme.background }
 
-    readonly property var summary: { PokerData.revision; return PokerData.summary() }
+    readonly property var summary: PokerData.revision >= 0 ? PokerData.summary() : ({})
 
     function open(name, props) {
         page.StackView.view.push(Qt.resolvedUrl(name + ".qml"), props || {})

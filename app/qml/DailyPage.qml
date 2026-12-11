@@ -331,10 +331,10 @@ Page {
 
             SectionCard {
                 title: "Recent daily scores"
-                visible: { StatsStore.revision; return StatsStore.hasScores("daily") }
+                visible: StatsStore.revision >= 0 && StatsStore.hasScores("daily")
                 LineChart {
                     Layout.fillWidth: true
-                    series: { StatsStore.revision; return [{ values: StatsStore.recentScores("daily", 30), color: Theme.accent }] }
+                    series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("daily", 30), color: Theme.accent }] : []
                 }
             }
 

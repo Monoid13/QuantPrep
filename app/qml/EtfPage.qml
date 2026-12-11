@@ -94,19 +94,19 @@ Page {
                 }
                 RowLayout {
                     spacing: 8
-                    visible: { StatsStore.revision; return StatsStore.hasScores("etf") }
+                    visible: StatsStore.revision >= 0 && StatsStore.hasScores("etf")
                     StatTile {
                         label: "Best P&L"
                         valueColor: Theme.accent
-                        value: { StatsStore.revision; return page.dollars(StatsStore.best("etf")) }
+                        value: StatsStore.revision >= 0 ? page.dollars(StatsStore.best("etf")) : ""
                     }
                     StatTile {
                         label: "Avg (last 10)"
-                        value: { StatsStore.revision; return page.dollars(StatsStore.average("etf", 10)) }
+                        value: StatsStore.revision >= 0 ? page.dollars(StatsStore.average("etf", 10)) : ""
                     }
                     StatTile {
                         label: "Played"
-                        value: { StatsStore.revision; return StatsStore.plays("etf") }
+                        value: StatsStore.revision >= 0 ? StatsStore.plays("etf") : ""
                     }
                 }
             }
@@ -262,7 +262,7 @@ Page {
                 LineChart {
                     Layout.fillWidth: true
                     referenceValue: 0
-                    series: { StatsStore.revision; return [{ values: StatsStore.recentScores("etf", 30), color: Theme.blue }] }
+                    series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("etf", 30), color: Theme.blue }] : []
                 }
             }
             AccentButton {

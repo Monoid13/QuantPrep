@@ -19,12 +19,13 @@ Page {
     property int penColor: 0
     property string toast: ""
     readonly property var q: {
-        QuestionBank.revision
-        QuestionBank.count
+        // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
+        if (QuestionBank.revision < 0 || QuestionBank.count < 0)
+            return ({})
         return QuestionBank.get(questionId)
     }
     readonly property bool exists: q.questionId !== undefined
-    readonly property var photos: { QuestionBank.revision; return QuestionBank.photos(questionId) }
+    readonly property var photos: QuestionBank.revision >= 0 ? QuestionBank.photos(questionId) : []
 
     property Component headerActions: Row {
         ToolButton {
@@ -164,7 +165,7 @@ Page {
             HighlightText {
                 Layout.fillWidth: true
                 text: page.q.question || ""
-                spans: { QuestionBank.revision; return QuestionBank.highlights(page.questionId, "question") }
+                spans: QuestionBank.revision >= 0 ? QuestionBank.highlights(page.questionId, "question") : []
                 penMode: page.penMode
                 penColor: page.penColor
                 font.pixelSize: 18
@@ -277,7 +278,7 @@ Page {
                 Layout.fillWidth: true
                 visible: !!page.q.solution
                 text: page.q.solution || ""
-                spans: { QuestionBank.revision; return QuestionBank.highlights(page.questionId, "solution") }
+                spans: QuestionBank.revision >= 0 ? QuestionBank.highlights(page.questionId, "solution") : []
                 penMode: page.penMode
                 penColor: page.penColor
                 font.pixelSize: 16

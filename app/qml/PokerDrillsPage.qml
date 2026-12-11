@@ -8,7 +8,7 @@ Page {
     title: "Poker drills"
     background: Rectangle { color: Theme.background }
 
-    readonly property var stats: { PokerData.revision; return PokerData.summary().drills }
+    readonly property var stats: PokerData.revision >= 0 ? PokerData.summary().drills : ({})
     readonly property var glyphs: ({ preflop: "A♠", equity: "%", potodds: "÷", outs: "#", showdown: "♛" })
 
     PageColumn {

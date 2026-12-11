@@ -139,7 +139,9 @@ Page {
                 horizontalAlignment: Text.AlignHCenter
                 color: Theme.textMuted
                 text: {
-                    StatsStore.revision
+                    // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
+                    if (StatsStore.revision < 0)
+                        return ""
                     return StatsStore.hasScores("zetamac")
                            ? "Personal best " + StatsStore.best("zetamac") + "  ·  "
                              + StatsStore.plays("zetamac") + " games played"
@@ -268,7 +270,7 @@ Page {
                 }
                 StatTile {
                     label: "Best"
-                    value: { StatsStore.revision; return StatsStore.best("zetamac").toFixed(0) }
+                    value: StatsStore.revision >= 0 ? StatsStore.best("zetamac").toFixed(0) : ""
                 }
             }
 
@@ -332,7 +334,7 @@ Page {
                 title: "Recent scores"
                 LineChart {
                     Layout.fillWidth: true
-                    series: { StatsStore.revision; return [{ values: StatsStore.recentScores("zetamac", 30), color: Theme.accent }] }
+                    series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("zetamac", 30), color: Theme.accent }] : []
                 }
             }
 

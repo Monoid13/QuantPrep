@@ -228,7 +228,7 @@ Page {
                                 Label { Layout.fillWidth: true; text: modelData.name; font.bold: true; font.pixelSize: 16 }
                                 Label {
                                     readonly property string key: modelData.id === "grid" ? "memory-grid" : "memory-digits"
-                                    text: { StatsStore.revision; return StatsStore.hasScores(key) ? "Best " + StatsStore.best(key).toFixed(0) : "" }
+                                    text: StatsStore.revision >= 0 ? StatsStore.hasScores(key) ? "Best " + StatsStore.best(key).toFixed(0) : "" : ""
                                     color: Theme.accent
                                     font.bold: true
                                     font.pixelSize: 13
@@ -488,7 +488,7 @@ Page {
                 title: "Recent scores"
                 LineChart {
                     Layout.fillWidth: true
-                    series: { StatsStore.revision; return [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.accent }] }
+                    series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.accent }] : []
                 }
             }
             AccentButton {

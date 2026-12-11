@@ -35,13 +35,15 @@ Page {
 
         GameCard {
             title: "Daily Workout"
-            tag: { StatsStore.revision; return StatsStore.dailySummary(StatsStore.today).doneToday ? "DONE" : "DAILY" }
+            tag: StatsStore.revision >= 0 && StatsStore.dailySummary(StatsStore.today).doneToday ? "DONE" : "DAILY"
             glyph: "☀"
             tint: Theme.accent
             subtitle: "Today's 30 questions: arithmetic, 80 in 8, sequences, probability, options, order book and "
                       + "Fermi. Same set for everyone, new each day."
             stat: {
-                StatsStore.revision
+                // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
+                if (StatsStore.revision < 0)
+                    return ""
                 const d = StatsStore.dailySummary(StatsStore.today)
                 if (d.days === 0)
                     return ""
@@ -57,7 +59,8 @@ Page {
         GameCard {
             title: "Review Mistakes"
             tag: {
-                MistakeDeck.revision
+                if (MistakeDeck.revision < 0)
+                    return ""
                 const n = MistakeDeck.dueCount(StatsStore.today)
                 return n > 0 ? n + " DUE" : ""
             }
@@ -65,7 +68,8 @@ Page {
             tint: Theme.warning
             subtitle: "Wrong answers come back after 1, 3 and 7 days until you've got them right three times."
             stat: {
-                MistakeDeck.revision
+                if (MistakeDeck.revision < 0)
+                    return ""
                 const s = MistakeDeck.summary(StatsStore.today)
                 return s.total > 0 ? s.active + " in deck  ·  " + s.retired + " mastered" : ""
             }
@@ -81,7 +85,8 @@ Page {
             tint: Theme.accent
             subtitle: "Classic 120-second drill. + − × ÷, auto-advances on the right answer."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("zetamac")
                        ? "Best: " + StatsStore.best("zetamac").toFixed(0) + "  ·  Avg (last 10): "
                          + StatsStore.average("zetamac", 10).toFixed(1)
@@ -98,7 +103,8 @@ Page {
             subtitle: "80 multiple-choice mental-maths questions in 8 minutes: decimals, fractions, "
                       + "percentages, multi-step sums. A new random paper every time."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("eighty")
                        ? "Best: " + StatsStore.best("eighty").toFixed(0) + " / 80  ·  Avg (last 10): "
                          + StatsStore.average("eighty", 10).toFixed(1)
@@ -114,7 +120,8 @@ Page {
             tint: Theme.blue
             subtitle: "20 next-term puzzles in 10 minutes: second differences, interleaving, recurrences."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("sequences") ? "Best: " + StatsStore.best("sequences").toFixed(0) + " / 20" : ""
             }
             onClicked: page.StackView.view.push(Qt.resolvedUrl("QuizPage.qml"), { kind: "sequences" })
@@ -129,7 +136,8 @@ Page {
             tint: Theme.warning
             subtitle: "Probability and expected-value questions: half need the exact answer, half a good estimate."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("probability") ? "Best: " + StatsStore.best("probability").toFixed(0) + " / 24" : ""
             }
             onClicked: page.StackView.view.push(Qt.resolvedUrl("QuizPage.qml"), { kind: "probability" })
@@ -143,7 +151,8 @@ Page {
             subtitle: "Pump ten balloons for points and bank before they pop. "
                       + "Four colours, each with its own secret pop chance."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("balloons-hidden")
                        ? "Best: " + StatsStore.best("balloons-hidden").toFixed(0) : ""
             }
@@ -158,7 +167,8 @@ Page {
             subtitle: "20 gambles and a $1,000 bankroll. Work out the odds, spot the bad bets and size the "
                       + "good ones. Scored against the Kelly criterion."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 if (!StatsStore.hasScores("betting"))
                     return ""
                 const b = Math.round(StatsStore.best("betting"))
@@ -177,7 +187,8 @@ Page {
             subtitle: "Quote a bid and ask on a hidden sum of dice or cards as it is revealed. "
                       + "A sharp trader picks you off; customers pay your spread."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 if (!StatsStore.hasScores("market"))
                     return ""
                 const b = StatsStore.best("market"), a = StatsStore.average("market", 10)
@@ -194,7 +205,8 @@ Page {
             subtitle: "Make a market on ten unknowns, from 2³⁷ to the distance to the Moon. Quote an honest 80% "
                       + "range: tight and right scores best."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("fermi")
                        ? "Best: " + StatsStore.best("fermi").toFixed(0) + " / 1000  ·  Avg (last 10): "
                          + StatsStore.average("fermi", 10).toFixed(0)
@@ -211,7 +223,8 @@ Page {
             subtitle: "20 questions on reading a depth ladder and trade tape: spread, mid, microprice, sweep prices, "
                       + "queue position and the book after each order."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("orderbook") ? "Best: " + StatsStore.best("orderbook").toFixed(0) + " / 20" : ""
             }
             onClicked: page.open("OrderBookPage")
@@ -225,7 +238,8 @@ Page {
             subtitle: "Two minutes of live quotes. Trade the ETF against its three stocks when it lags, "
                       + "and keep your delta hedged."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("etf") ? "Best P&L: $" + StatsStore.best("etf").toFixed(0) : ""
             }
             onClicked: page.open("EtfPage")
@@ -239,7 +253,8 @@ Page {
             subtitle: "20 options questions in 10 minutes: payoffs, put-call parity, spreads, straddles, "
                       + "delta hedging and the Greeks. Starts easy, gets harder."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 return StatsStore.hasScores("options") ? "Best: " + StatsStore.best("options").toFixed(0) + " / 20" : ""
             }
             onClicked: page.open("OptionsPage")
@@ -253,7 +268,8 @@ Page {
             subtitle: "No-limit Texas Hold'em against bots, with a coach that grades every decision. "
                       + "Plus drills, a beginner's course and hand history."
             stat: {
-                PokerData.revision
+                if (PokerData.revision < 0)
+                    return ""
                 const s = PokerData.summary()
                 return s.hands > 0 ? s.hands + " hands played · " + (s.bb100 >= 0 ? "+" : "") + s.bb100.toFixed(1) + " bb/100" : ""
             }
@@ -269,7 +285,8 @@ Page {
             tint: Theme.orange
             subtitle: "Remember lit squares on a grid, or a growing string of digits. Three lives."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 const parts = []
                 if (StatsStore.hasScores("memory-grid"))
                     parts.push("Grid best: " + StatsStore.best("memory-grid").toFixed(0))
@@ -288,7 +305,8 @@ Page {
             subtitle: "Three minutes of multitasking: check equations while keeping drifting gauges in their "
                       + "bands, then catch the target letter too."
             stat: {
-                StatsStore.revision
+                if (StatsStore.revision < 0)
+                    return ""
                 if (!StatsStore.hasScores("multitask"))
                     return ""
                 const b = Math.round(StatsStore.best("multitask"))

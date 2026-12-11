@@ -8,7 +8,7 @@ Page {
     title: "Learn poker"
     background: Rectangle { color: Theme.background }
 
-    readonly property var chapters: { PokerData.revision; return PokerData.course() }
+    readonly property var chapters: PokerData.revision >= 0 ? PokerData.course() : []
 
     PageColumn {
         anchors.fill: parent

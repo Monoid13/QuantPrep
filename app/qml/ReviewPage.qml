@@ -269,21 +269,21 @@ Page {
                             wrapMode: Text.WordWrap
                             font.pixelSize: 14
                         }
-                        RowLayout {
+                        // One under the other: answers to choice questions can be long.
+                        Label {
                             Layout.fillWidth: true
-                            Label {
-                                Layout.fillWidth: true
-                                text: "Answer " + modelData.answer
-                                color: Theme.accent
-                                font.bold: true
-                                wrapMode: Text.WordWrap
-                            }
-                            Label {
-                                text: modelData.grade === "skipped" ? "skipped"
-                                      : (modelData.grade === "correct" ? "✓" : modelData.grade === "close" ? "≈ " + modelData.given : "you: " + modelData.given)
-                                color: page.gradeColor(modelData.grade)
-                                font.bold: modelData.grade !== "skipped"
-                            }
+                            text: "Answer " + modelData.answer + (modelData.grade === "correct" ? "  ✓" : "")
+                            color: Theme.accent
+                            font.bold: true
+                            wrapMode: Text.WordWrap
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: modelData.grade !== "correct"
+                            text: modelData.grade === "skipped" ? "Skipped"
+                                  : (modelData.grade === "close" ? "Close: " : "You: ") + modelData.given
+                            color: page.gradeColor(modelData.grade)
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }
