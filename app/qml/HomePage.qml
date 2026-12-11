@@ -196,7 +196,8 @@ Page {
             title: "Progress"
             glyph: "↗"
             tint: Theme.blue
-            subtitle: "Personal bests, averages and score history for every game, plus question-bank progress."
+            subtitle: "Personal bests, averages and score history for every game, question-bank progress, "
+                      + "and backing up or restoring all your data."
             onClicked: page.open("StatsPage")
         }
     }

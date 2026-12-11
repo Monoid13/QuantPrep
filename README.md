@@ -78,6 +78,11 @@ The poker engine comes from the Hold'em Lab project and lives in `poker/` as a p
 
 **Progress.** Personal bests, averages and score history, plus question-bank progress by category.
 
+**Back up & restore.** On the Progress screen, Export backup saves everything in one `.json` file: your questions,
+notes, highlights, solved and review marks, photos, game scores, poker history and settings. Import backup restores
+it on a reinstalled app or a new phone, replacing what is there; a safety copy of the current data is kept first, so
+the import can be undone. On iPhone the backup is saved to Files › On My iPhone › QuantPrep.
+
 ## Screen sizes
 
 The layout adapts to the device:

@@ -45,6 +45,8 @@ public:
     Q_INVOKABLE QVariantMap rangeChart(const QString& position) const;
     Q_INVOKABLE void markChapterRead(const QString& key);
     Q_INVOKABLE void resetProgress();
+    // Reads everything from disk again (after a backup is restored).
+    void reload();
 
     hl::Settings settingsData;
     hl::Progress progress;
