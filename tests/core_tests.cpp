@@ -1,5 +1,6 @@
 #include "quantcore/answer_check.hpp"
 #include "quantcore/balloon.hpp"
+#include "quantcore/betting.hpp"
 #include "quantcore/eighty.hpp"
 #include "quantcore/etfsim.hpp"
 #include "quantcore/market.hpp"
@@ -418,6 +419,81 @@ void testOptions()
           "options numbers drop trailing zeros");
 }
 
+void testBetting()
+{
+    check(std::abs(qp::kellyFraction(0.6, 1) - 0.2) < 1e-12, "Kelly at 60% even money is 20%");
+    check(qp::kellyFraction(0.4, 1) == 0 && qp::kellyFraction(0.2, 3) == 0, "no Kelly stake without an edge");
+    check(std::abs(qp::kellyFraction(0.3, 3) - (0.9 - 0.7) / 3) < 1e-12, "Kelly is edge over odds");
+    for (double p : {0.3, 0.55, 0.7})
+        for (double b : {0.8, 1.0, 3.0}) {
+            const double f = qp::kellyFraction(p, b);
+            if (f <= 0)
+                continue;
+            const double best = qp::expectedLogGrowth(p, b, f);
+            for (double g = 0; g <= 0.6; g += 0.005)
+                check(qp::expectedLogGrowth(p, b, g) <= best + 1e-12, "Kelly maximises expected log growth");
+        }
+    {
+        const double f = qp::kellyFraction(0.53, 1);
+        const double ratio = qp::expectedLogGrowth(0.53, 1, f / 2) / qp::expectedLogGrowth(0.53, 1, f);
+        check(std::abs(ratio - 0.75) < 0.01, "half Kelly earns about 3/4 of the growth");
+        check(qp::expectedLogGrowth(0.53, 1, 2 * f) < 0.01 * qp::expectedLogGrowth(0.53, 1, f) &&
+              qp::expectedLogGrowth(0.53, 1, 2.2 * f) < 0, "twice Kelly earns nothing; more loses");
+    }
+    check(qp::betPayoutText(1) == "even money" && qp::betPayoutText(1.5) == "3 to 2" && qp::betPayoutText(0.8) == "4 to 5"
+              && qp::betPayoutText(9) == "9 to 1", "payout wording");
+
+    qp::Random rng(1000);
+    for (int tier = 1; tier <= 3; ++tier)
+        for (int i = 0; i < 2000; ++i) {
+            const auto o = qp::generateBetOffer(rng, tier);
+            check(o.tier == tier && o.p > 0 && o.p < 1 && !o.text.empty() && !o.working.empty(), "bet offer is well formed");
+            const double edge = qp::betEdge(o.p, o.payout);
+            const double f = qp::kellyFraction(o.p, o.payout);
+            check(std::abs(edge) >= 0.02 - 1e-9 && std::abs(edge) <= 0.20 + 1e-9, "bet edges are small: " + o.text);
+            check(f == 0 || (f >= 0.03 - 1e-9 && f <= 0.40 + 1e-9), "Kelly fractions between 3% and 40%: " + o.text);
+        }
+    // The simulated events win as often as the stated chance says.
+    for (int tier = 2; tier <= 3; ++tier)
+        for (int i = 0; i < 40; ++i) {
+            const auto o = qp::generateBetOffer(rng, tier);
+            int wins = 0;
+            const int trials = 20000;
+            for (int t = 0; t < trials; ++t)
+                wins += qp::drawBetOutcome(o, rng) ? 1 : 0;
+            check(std::abs(static_cast<double>(wins) / trials - o.p) < 0.015, "exact chance matches simulation: " + o.text);
+        }
+
+    for (int g = 0; g < 200; ++g) {
+        qp::BettingGame kelly, idle;
+        qp::Random a(g), b(g);
+        kelly.start(a);
+        idle.start(b);
+        check(kelly.offers().size() == 20, "20 offers");
+        int good = 0;
+        for (const auto& o : kelly.offers())
+            good += qp::kellyFraction(o.p, o.payout) > 0 ? 1 : 0;
+        check(good >= 10 && good <= 13, "at least 10 favourable offers");
+        while (!kelly.finished()) {
+            kelly.bet(qp::kellyFraction(kelly.offer().p, kelly.offer().payout), a);
+            idle.bet(0, b);
+        }
+        check(kelly.round() == 20 && kelly.history().size() == 20, "20 rounds");
+        check(std::abs(kelly.efficiency() - 100) < 1e-9, "always Kelly is 100% efficient");
+        check(std::abs(kelly.bankroll() - kelly.kellyBankroll()) < 1e-6, "Kelly's bankroll tracks the Kelly bettor");
+        check(idle.efficiency() == 0 && idle.bankroll() == 1000, "passing everything is 0% and keeps the bankroll");
+        check(idle.passedGood() == good && idle.tookBad() == 0, "passes counted");
+    }
+    qp::BettingGame wild;
+    wild.start(rng);
+    while (!wild.finished()) {
+        wild.bet(0.9, rng); // clamped to 50%
+        check(wild.bankroll() > 0, "the bankroll never hits zero");
+    }
+    check(wild.history().front().fraction == qp::BettingGame::kMaxFraction, "stakes are capped at half the bankroll");
+    check(wild.efficiency() < 0 && wild.overbets() > 0, "betting half every time destroys growth");
+}
+
 } // namespace
 
 int main()
@@ -433,6 +509,7 @@ int main()
     testMarket();
     testEtfSim();
     testOptions();
+    testBetting();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }
