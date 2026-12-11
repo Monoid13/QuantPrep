@@ -5,6 +5,12 @@ It runs on Android and iOS, and on desktop for development.
 
 ## Features
 
+**Home screen.** A bottom navigation bar switches between Practice, Study (the question bank) and Progress; Android's
+back button returns to Practice before leaving the app. Practice opens with today's Daily Workout (streak, the last
+seven days and a Start button or today's score) and the Review Mistakes count, then every game as an app icon in a
+launcher grid, grouped into Mental maths, Probability & risk, Trading and Games. Touch and hold an icon for the
+game's description and best score; the search field filters the games by name or topic.
+
 **Daily Workout.** One fixed set of 30 untimed questions per local calendar day: 10 arithmetic, 4 from 80 in 8,
 4 number sequences, 3 probability and EV estimates, 3 options questions (one per difficulty tier), 3 order-book
 questions (one per tier) and 3 Fermi order-of-magnitude choices. The questions come from seeds made from the date
@@ -157,6 +163,7 @@ The layout adapts to the device:
   covers Android 15's edge-to-edge mode.
 - The Zetamac keypad scales with the screen height. In landscape the problem and keypad sit side by side.
 - On tablets and wide windows, content is limited to a readable column width and centred.
+- The launcher grid has four icons across a phone and more on wider screens.
 
 ## Project layout
 
