@@ -8,8 +8,8 @@
 namespace qp {
 
 // A risk game in the style of trading-firm assessments: inflate balloons for points, bank
-// before they pop. Each pump adds a fixed number of points to the balloon's pot and pops it
-// with a fixed chance; a popped balloon loses its whole pot.
+// before they pop. A balloon starts at size 0; each pump adds 1 to its size (its points) and pops
+// it with a fixed chance; a popped balloon loses everything.
 //
 // With a constant pop chance p, one more pump on a pot of k pumps gains one pump's points
 // with probability 1 - p and loses k pumps' with probability p, so it pays while k < (1 - p) / p.
@@ -21,8 +21,13 @@ struct BalloonType {
     int pointsPerPump = 1;
 };
 
-// Green, blue, yellow and red, from safest to riskiest. Every pump adds one point.
+// Green, blue, yellow and red, from safest to riskiest. Every pump adds one point. The pop chances
+// here are placeholders: each game draws new ones (see BalloonRound::start).
 const std::vector<BalloonType>& standardBalloonTypes();
+
+// Every game, each colour's pop chance per pump is drawn from this range.
+constexpr double kBalloonMinPopChance = 0.10;
+constexpr double kBalloonMaxPopChance = 0.50;
 
 // Expected points of a plan to pump `pumps` times then bank.
 double balloonExpectedValue(double popChance, int pointsPerPump, int pumps);
@@ -42,8 +47,9 @@ class BalloonRound {
 public:
     static constexpr int kBalloons = 10;
 
-    // Hidden odds: each game draws fresh pop chances around the standard ones and keeps them
-    // secret until the end, so they must be estimated from the pops seen along the way.
+    // Draws four pop chances between 10% and 50% and gives them to the colours in order, so green
+    // is always the safest and red the riskiest. With hidden odds they stay secret until the end
+    // and must be estimated from the pops seen along the way.
     void start(Random& rng, bool hiddenOdds);
 
     PumpResult pump(Random& rng);

@@ -200,8 +200,12 @@ void testBalloons()
             check(round.score() == banked, "score is the banked total");
             check(round.pump(rng) == qp::PumpResult::Ignored, "no pumps after the game");
             check(round.decisionExpected() <= round.optimalExpected() + 1e-9, "no plan beats the optimum");
-            for (const auto& t : round.types())
-                check(t.popChance >= 0.02 && t.popChance <= 0.6, "pop chances stay in range");
+            for (std::size_t i = 0; i < round.types().size(); ++i) {
+                const double p = round.types()[i].popChance;
+                check(p >= 0.10 - 1e-9 && p <= 0.50 + 1e-9, "pop chances stay between 10% and 50%");
+                if (i > 0)
+                    check(p >= round.types()[i - 1].popChance, "green is safest, red riskiest");
+            }
         }
     }
 }

@@ -96,7 +96,7 @@ Page {
         PageColumn {
             Label {
                 Layout.fillWidth: true
-                text: "Ten balloons. Each pump adds a point to the balloon, but may pop it and lose them all. "
+                text: "Ten balloons. Each starts at size 0 and every pump adds 1, but may pop it and lose it all. "
                       + "Bank whenever you like to keep what it holds. Score as much as you can."
                 color: Theme.textMuted
                 wrapMode: Text.WordWrap
@@ -109,9 +109,9 @@ Page {
                 Repeater {
                     model: [
                         { hidden: false, name: "Known odds",
-                          about: "Each colour's pop chance is shown. Find the best stopping point." },
+                          about: "This game's pop chance for each colour is shown. Find the best stopping point." },
                         { hidden: true, name: "Hidden odds",
-                          about: "Assessment style. Pop chances change every game and stay secret: "
+                          about: "Assessment style. The pop chances stay secret: "
                                  + "estimate them from the pops you see." }
                     ]
                     Rectangle {
@@ -168,7 +168,8 @@ Page {
                 Label {
                     Layout.fillWidth: true
                     text: "Each balloon is one of four colours at random. Every pump adds 1 point; "
-                          + "the colours differ only in how easily they pop."
+                          + "the colours differ only in how easily they pop. Every game draws new pop chances "
+                          + "between 10% and 50% per pump; green is always the safest and red the riskiest."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
@@ -180,7 +181,7 @@ Page {
                         required property int index
                         info: modelData
                         tint: page.balloonColors[index]
-                        detail: game.hiddenOdds ? "Pop chance ?" : "Pops " + page.percent(modelData.popChance) + " per pump"
+                        detail: index === 0 ? "safest" : index === 3 ? "riskiest" : ""
                     }
                 }
             }
@@ -255,9 +256,9 @@ Page {
                         visible: game.running && !page.cooling
                         color: page.balloonColors[game.type]
                         pot: game.pot
-                        // Every pump grows it by the same step, whatever the colour.
+                        // Starts deflated at size 0; every pump grows it by the same step, whatever the colour.
                         readonly property real reach: Math.min(stage.width * 0.8, stage.height * 0.78)
-                        size: reach * Math.min(1, 0.3 + 0.025 * game.pumps)
+                        size: reach * Math.min(1, 0.1 + 0.075 * game.pumps)
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: stage.height * 0.04
@@ -287,7 +288,7 @@ Page {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     readonly property var info: game.types[game.type]
-                    text: !info ? "" : info.name + "  ·  +1 per pump  ·  "
+                    text: !info ? "" : info.name + "  ·  size " + game.pumps + "  ·  "
                                        + (info.revealed ? page.percent(info.popChance) + " pop chance"
                                                         : "pop chance hidden")
                     color: page.balloonColors[game.type]
@@ -564,6 +565,7 @@ Page {
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: -body.height * 0.04
                 text: b.pot
+                visible: body.width > 44
                 color: "#10141C"
                 font.pixelSize: Math.max(16, body.width * 0.28)
                 font.bold: true

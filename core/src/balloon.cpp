@@ -8,10 +8,10 @@ namespace qp {
 const std::vector<BalloonType>& standardBalloonTypes()
 {
     static const std::vector<BalloonType> types = {
-        {"Green", 0.05, 1},
-        {"Blue", 0.10, 1},
-        {"Yellow", 0.20, 1},
-        {"Red", 0.35, 1},
+        {"Green", 0.15, 1},
+        {"Blue", 0.25, 1},
+        {"Yellow", 0.35, 1},
+        {"Red", 0.45, 1},
     };
     return types;
 }
@@ -38,10 +38,14 @@ void BalloonRound::start(Random& rng, bool hiddenOdds)
 {
     hiddenOdds_ = hiddenOdds;
     types_ = standardBalloonTypes();
-    if (hiddenOdds) {
-        for (BalloonType& t : types_)
-            t.popChance = std::clamp(t.popChance * rng.uniformReal(0.6, 1.5), 0.02, 0.6);
-    }
+    std::vector<double> chances;
+    for (std::size_t i = 0; i < types_.size(); ++i)
+        // Whole percentages, so the odds read cleanly when shown.
+        chances.push_back(rng.uniformInt(static_cast<int>(kBalloonMinPopChance * 100),
+                                         static_cast<int>(kBalloonMaxPopChance * 100)) / 100.0);
+    std::sort(chances.begin(), chances.end());
+    for (std::size_t i = 0; i < types_.size(); ++i)
+        types_[i].popChance = chances[i];
     sequence_.clear();
     for (int i = 0; i < kBalloons; ++i)
         sequence_.push_back(rng.uniformInt(0, static_cast<int>(types_.size()) - 1));
