@@ -33,6 +33,16 @@ of cards dealt from a deck), within a maximum width. Each round a sharp trader w
 bad quotes, customers trade on your spread, and one more item is revealed. Your position settles at the true total.
 Results show every quote against the fair value at the time.
 
+**Order Book.** 20 multiple-choice questions in 10 minutes on reading a depth ladder the way a trader does: up to
+four levels of bids and asks with their sizes, plus the orders that arrive or the recent trade tape. They get harder
+in three steps: the best bid and ask, spread and mid, and the book after one order; sweep prices, microprice and
+top-of-book imbalance, and your place in the queue under price-time priority; then sequences of orders (some
+marketable limits that trade before they rest), slippage against the mid or the arrival price, and reading the tape
+(VWAP, net aggressive volume). Every book is generated in whole cents, so each answer is exact, and the wrong
+answers come from common mistakes such as averaging prices without their sizes or flipping the microprice weights.
+After a wrong answer the right one shows in green for a moment, and the results go through every mistake with the
+book and the working.
+
 **ETF Arbitrage.** A two-minute live simulation: three stocks and an ETF holding one share of each. When a stock
 jumps the ETF's quote lags, so it can be bought below (or sold above) the stocks it holds. Trade both sides, keep
 your delta (exposure to each stock) flat, and everything is closed out at the market at the end. An optional aid
@@ -124,12 +134,13 @@ The layout adapts to the device:
 ```
 poker/           Hold'em engine: table, hand evaluator, equity, bots, coach, drills, course (no Qt dependency)
 core/            Portable C++17 logic (no Qt dependency)
-  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting, multitask
+  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting, multitask,
+                       orderbook
 tests/           Unit tests for the engines (CTest)
 app/
   src/           Qt controllers exposed to QML (ZetamacGame, QuestionBank, StatsStore, DeviceInsets,
                  PokerData, PokerGame, PokerDrill, OptionsGame, BettingGame,
-                 MultitaskGame)
+                 MultitaskGame, OrderBookGame)
   qml/           User interface
   data/questions.json  Bundled question bank
 ```

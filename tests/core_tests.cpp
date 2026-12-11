@@ -6,12 +6,14 @@
 #include "quantcore/market.hpp"
 #include "quantcore/multitask.hpp"
 #include "quantcore/options.hpp"
+#include "quantcore/orderbook.hpp"
 #include "quantcore/probability.hpp"
 #include "quantcore/sequences.hpp"
 #include "quantcore/arithmetic.hpp"
 #include "quantcore/highlights.hpp"
 #include "quantcore/rational.hpp"
 
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -661,6 +663,128 @@ void testMultitask()
     }
 }
 
+void testOrderBook()
+{
+    qp::OrderBook book;
+    book.bids = {{2540, 600}, {2539, 300}, {2538, 500}};
+    book.asks = {{2542, 200}, {2543, 300}, {2544, 400}};
+    check(book.valid() && book.spread() == 2 && book.mid() == 2541, "book spread and mid");
+
+    const qp::SweepResult r = qp::sweep(book, qp::Side::Buy, 600);
+    check(r.fills.size() == 3 && r.fills[0].price == 2542 && r.fills[0].size == 200 && r.fills[1].size == 300
+              && r.fills[2].price == 2544 && r.fills[2].size == 100 && r.filled == 600,
+          "a market buy sweeps the asks from the best outward");
+    check(std::abs(r.vwap - (2542.0 * 200 + 2543.0 * 300 + 2544.0 * 100) / 600) < 1e-9 && r.lastPrice == 2544, "sweep VWAP and last price");
+
+    const qp::OrderBook m = qp::applyMarket(book, qp::Side::Buy, 200);
+    check(m.bestAsk() == 2543 && m.asks.size() == 2 && m.valid(), "a market buy for the best ask size removes the level");
+
+    std::vector<qp::Fill> fills;
+    const qp::OrderBook l = qp::applyLimit(book, qp::Side::Buy, 2543, 600, &fills);
+    check(fills.size() == 2 && fills[0].size == 200 && fills[1].size == 300, "a marketable limit trades first");
+    check(l.bestBid() == 2543 && l.bids.front().size == 100 && l.bestAsk() == 2544 && l.valid(), "the rest of a marketable limit rests");
+    const qp::OrderBook joined = qp::applyLimit(book, qp::Side::Sell, 2542, 300);
+    check(joined.asks.front().size == 500 && joined.bestAsk() == 2542, "a limit at the best ask joins it");
+
+    const qp::OrderBook c = qp::applyCancel(book, qp::Side::Buy, 2540, 600);
+    check(c.bestBid() == 2539 && c.bids.size() == 2, "cancelling a whole level removes it");
+    check(qp::applyCancel(book, qp::Side::Sell, 2543, 100).asks[1].size == 200, "a partial cancel shrinks the level");
+
+    check(std::abs(qp::microprice(book) - 2541.5) < 1e-9, "microprice leans to the side with less size");
+    check(std::abs(qp::topImbalance(book) - 0.75) < 1e-12, "top-of-book imbalance");
+
+    const std::vector<qp::TapePrint> tape = {{2542, 300, true}, {2540, 100, false}, {2542, 200, true}, {2541, 400, false}};
+    check(std::abs(qp::tapeVwap(tape) - (2542.0 * 500 + 2540.0 * 100 + 2541.0 * 400) / 1000) < 1e-9, "tape VWAP");
+    check(qp::formatCents(2541) == "25.41" && qp::formatCents(1000) == "10.00" && qp::formatCents(5) == "0.05", "cents format as dollars");
+    check(qp::formatPrice(2541.5, 3) == "25.415" && qp::formatPrice(2540.25, 4) == "25.4025" && qp::formatPrice(-150, 2) == "\xE2\x88\x92" "1.50",
+          "prices with fixed decimals");
+    check(qp::describeBook(book) == "Asks 25.44\xC3\x97" "400, 25.43\xC3\x97" "300, 25.42\xC3\x97" "200 | Bids 25.40\xC3\x97" "600, 25.39\xC3\x97"
+                                    "300, 25.38\xC3\x97" "500",
+          "describe a book");
+
+    qp::Random rng(2028);
+    for (int cat = 0; cat < qp::kBookCategoryCount; ++cat) {
+        const auto category = static_cast<qp::BookCategory>(cat);
+        for (int i = 0; i < 300; ++i) {
+            const auto q = qp::generateBookQuestion(rng, category);
+            check(q.category == category && q.tier == qp::bookCategoryTier(category), "book question category");
+            check(!q.text.empty() && !q.explanation.empty(), "book question has text and working: " + q.text);
+            check(q.choices.size() == 5, "five book choices: " + q.text);
+            check(q.correct >= 0 && q.correct < 5 && q.choices[static_cast<std::size_t>(q.correct)] == q.answer,
+                  "book answer among the choices: " + q.text);
+            for (std::size_t a = 0; a < q.choices.size(); ++a)
+                for (std::size_t b = a + 1; b < q.choices.size(); ++b)
+                    check(q.choices[a] != q.choices[b], "book choices are distinct: " + q.text);
+            check(q.book.valid() && q.book.bids.size() == 4 && q.book.asks.size() == 4, "the book shown is valid: " + q.text);
+            if (category == qp::BookCategory::Sweep || category == qp::BookCategory::Slippage) {
+                const std::size_t at = q.text.find(category == qp::BookCategory::Sweep ? "order for " : "You ");
+                const std::string rest = q.text.substr(at);
+                const std::size_t digits = rest.find_first_of("0123456789");
+                std::string number;
+                for (std::size_t k = digits; k < rest.size() && (std::isdigit(static_cast<unsigned char>(rest[k])) || rest[k] == ','); ++k)
+                    if (rest[k] != ',')
+                        number += rest[k];
+                const int qty = std::atoi(number.c_str());
+                const bool buy = q.text.find("BUY") != std::string::npos || q.text.rfind("You buy", 0) == 0;
+                int depth = 0, top = 0;
+                const auto& levels = buy ? q.book.asks : q.book.bids;
+                for (std::size_t k = 0; k < levels.size(); ++k) {
+                    depth += levels[k].size;
+                    if (k < 3)
+                        top += levels[k].size;
+                }
+                check(qty > levels[0].size && qty < depth && qty < top, "a sweep crosses levels but stays in the top three: " + q.text);
+            }
+            if (category == qp::BookCategory::Tape)
+                check(q.tape.size() >= 5 && q.tape.size() <= 6, "five or six prints on the tape");
+            if (category == qp::BookCategory::MultiEvent)
+                check(q.events.size() >= 2 && q.events.size() <= 3, "two or three events");
+        }
+    }
+
+    // Random order flow keeps the book valid.
+    for (int i = 0; i < 2000; ++i) {
+        qp::OrderBook b = qp::generateBookQuestion(rng, qp::BookCategory::MultiEvent).book;
+        for (int step = 0; step < 3; ++step) {
+            const qp::Side side = rng.chance(0.5) ? qp::Side::Buy : qp::Side::Sell;
+            const auto& opp = side == qp::Side::Buy ? b.asks : b.bids;
+            const auto& own = side == qp::Side::Buy ? b.bids : b.asks;
+            switch (rng.uniformInt(0, 2)) {
+            case 0: { // limit, sometimes marketable
+                const int p = opp.front().price + (side == qp::Side::Buy ? 1 : -1) * rng.uniformInt(-3, 1);
+                b = qp::applyLimit(b, side, p, 100 * rng.uniformInt(1, 20));
+                break;
+            }
+            case 1: {
+                int depth = 0;
+                for (const auto& l : opp)
+                    depth += l.size;
+                if (depth > 100)
+                    b = qp::applyMarket(b, side, 100 * rng.uniformInt(1, depth / 100 - 1));
+                break;
+            }
+            default:
+                if (own.size() > 1) {
+                    const auto& l = own[static_cast<std::size_t>(rng.uniformInt(0, static_cast<int>(own.size()) - 1))];
+                    b = qp::applyCancel(b, side, l.price, 100 * rng.uniformInt(1, l.size / 100));
+                }
+            }
+            if (b.bids.empty() || b.asks.empty())
+                break;
+            check(b.valid(), "random order flow keeps the book valid");
+        }
+    }
+
+    for (int p = 0; p < 50; ++p) {
+        const auto paper = qp::generateBookPaper(rng);
+        check(paper.size() == 20, "20 order book questions");
+        for (std::size_t i = 0; i < paper.size(); ++i) {
+            check(paper[i].tier == (i < 6 ? 1 : i < 14 ? 2 : 3), "order book paper gets harder in tiers");
+            check(i == 0 || paper[i].tier >= paper[i - 1].tier, "order book tiers never go down");
+        }
+    }
+}
+
 } // namespace
 
 int main()
@@ -678,6 +802,7 @@ int main()
     testOptions();
     testBetting();
     testMultitask();
+    testOrderBook();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }
