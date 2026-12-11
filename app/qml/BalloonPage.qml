@@ -110,7 +110,7 @@ Page {
                     Layout.fillWidth: true
                     text: "Each balloon is one of four colours at random. Every pump adds 1 point; "
                           + "the colours differ only in how easily they pop. Every game draws new pop chances "
-                          + "between 10% and 50% per pump; green is always the safest and red the riskiest."
+                          + "between 10% and 50% per pump, for each colour separately."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
@@ -122,7 +122,7 @@ Page {
                         required property int index
                         info: modelData
                         tint: page.balloonColors[index]
-                        detail: index === 0 ? "safest" : index === 3 ? "riskiest" : ""
+                        detail: ""
                     }
                 }
             }

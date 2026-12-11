@@ -41,7 +41,7 @@ longer; three mistakes end the game.
 **Balloon Risk.** A risk-taking game like the ones in trading-firm assessments. Pump ten balloons for points and
 bank before they pop: a popped balloon loses everything in it. A balloon starts at size 0 and every pump adds 1
 to its size, which is its points. Each balloon is one of four colours, and every game draws new pop chances
-per pump between 10% and 50%, with green always the safest and red the riskiest.
+per pump between 10% and 50% for each colour separately, so any colour can be the safest.
 
 - **Secret odds:** the pop chances are not shown. Estimate them from the pops you see; the game keeps a running
   tally per colour.

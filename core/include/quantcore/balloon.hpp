@@ -21,7 +21,7 @@ struct BalloonType {
     int pointsPerPump = 1;
 };
 
-// Green, blue, yellow and red, from safest to riskiest. Every pump adds one point. The pop chances
+// Green, blue, yellow and red. Every pump adds one point. The pop chances
 // here are placeholders: each game draws new ones (see BalloonRound::start).
 const std::vector<BalloonType>& standardBalloonTypes();
 
@@ -47,9 +47,9 @@ class BalloonRound {
 public:
     static constexpr int kBalloons = 10;
 
-    // Draws four pop chances between 10% and 50% and gives them to the colours in order, so green
-    // is always the safest and red the riskiest. With hidden odds they stay secret until the end
-    // and must be estimated from the pops seen along the way.
+    // Draws a pop chance between 10% and 50% for each colour, independently, so any colour can be
+    // the safest. With hidden odds they stay secret until the end and must be estimated from the
+    // pops seen along the way.
     void start(Random& rng, bool hiddenOdds);
 
     PumpResult pump(Random& rng);
