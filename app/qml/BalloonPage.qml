@@ -9,7 +9,7 @@ Page {
     background: Rectangle { color: Theme.background }
 
     readonly property var balloonColors: ["#3DDC97", "#5AA9FF", "#FFC861", "#FF6B6B"]
-    readonly property string statsKey: game.hiddenOdds ? "balloons-hidden" : "balloons"
+    readonly property string statsKey: "balloons-hidden"
     property bool newBest: false
 
     // After a pop or a bank the outcome stays on screen briefly and input is locked, so a fast
@@ -50,6 +50,7 @@ Page {
 
     BalloonGame {
         id: game
+        hiddenOdds: true
         onInflated: balloon.bump()
         onPopped: (lost) => {
             page.outcomeText = "POP!"
@@ -97,70 +98,10 @@ Page {
             Label {
                 Layout.fillWidth: true
                 text: "Ten balloons. Each starts at size 0 and every pump adds 1, but may pop it and lose it all. "
-                      + "Bank whenever you like to keep what it holds. Score as much as you can."
+                      + "Bank whenever you like to keep what it holds. The pop chances are secret: estimate "
+                      + "them from the pops you see, and score as much as you can."
                 color: Theme.textMuted
                 wrapMode: Text.WordWrap
-            }
-
-            SectionCard {
-                title: "Mode"
-                spacing: 8
-
-                Repeater {
-                    model: [
-                        { hidden: false, name: "Known odds",
-                          about: "This game's pop chance for each colour is shown. Find the best stopping point." },
-                        { hidden: true, name: "Hidden odds",
-                          about: "Assessment style. The pop chances stay secret: "
-                                 + "estimate them from the pops you see." }
-                    ]
-                    Rectangle {
-                        required property var modelData
-                        readonly property bool selected: game.hiddenOdds === modelData.hidden
-                        Layout.fillWidth: true
-                        implicitHeight: modeColumn.implicitHeight + 20
-                        radius: 12
-                        color: selected ? Theme.tint(Theme.accent, 0.12) : Theme.surfaceHigh
-                        border.color: selected ? Theme.accent : Theme.border
-                        border.width: selected ? 2 : 1
-
-                        ColumnLayout {
-                            id: modeColumn
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: 12
-                            spacing: 2
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: modelData.name
-                                    font.bold: true
-                                    font.pixelSize: 16
-                                }
-                                Label {
-                                    readonly property string key: modelData.hidden ? "balloons-hidden" : "balloons"
-                                    text: { StatsStore.revision; return StatsStore.hasScores(key) ? "Best " + StatsStore.best(key).toFixed(0) : "" }
-                                    color: Theme.accent
-                                    font.bold: true
-                                    font.pixelSize: 13
-                                }
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: modelData.about
-                                color: Theme.textMuted
-                                font.pixelSize: 13
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: game.hiddenOdds = modelData.hidden
-                        }
-                    }
-                }
             }
 
             SectionCard {
@@ -183,6 +124,24 @@ Page {
                         tint: page.balloonColors[index]
                         detail: index === 0 ? "safest" : index === 3 ? "riskiest" : ""
                     }
+                }
+            }
+
+            RowLayout {
+                spacing: 8
+                visible: { StatsStore.revision; return StatsStore.hasScores(page.statsKey) }
+                StatTile {
+                    label: "Best"
+                    valueColor: Theme.accent
+                    value: { StatsStore.revision; return StatsStore.best(page.statsKey).toFixed(0) }
+                }
+                StatTile {
+                    label: "Avg (last 10)"
+                    value: { StatsStore.revision; return StatsStore.average(page.statsKey, 10).toFixed(1) }
+                }
+                StatTile {
+                    label: "Played"
+                    value: { StatsStore.revision; return StatsStore.plays(page.statsKey) }
                 }
             }
 
@@ -299,7 +258,6 @@ Page {
                 // Hidden odds: what this game has shown so far, to estimate from.
                 GridLayout {
                     Layout.fillWidth: true
-                    visible: game.hiddenOdds
                     columns: 2
                     columnSpacing: 8
                     rowSpacing: 4
@@ -356,7 +314,7 @@ Page {
         // ---- Results ----
         PageColumn {
             ResultHeader {
-                label: game.hiddenOdds ? "Score · hidden odds" : "Score · known odds"
+                label: "Score"
                 value: game.score
                 highlight: page.newBest
                 caption: page.newBest ? "New personal best!"
@@ -440,7 +398,7 @@ Page {
             }
 
             SectionCard {
-                title: game.hiddenOdds ? "This game's odds" : "Odds"
+                title: "This game's odds"
                 Repeater {
                     model: game.types
                     TypeRow {
@@ -477,7 +435,7 @@ Page {
             }
             AccentButton {
                 outlined: true
-                text: "Change mode"
+                text: "Back to set-up"
                 onClicked: game.reset()
             }
         }

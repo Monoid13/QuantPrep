@@ -43,8 +43,7 @@ bank before they pop: a popped balloon loses everything in it. A balloon starts 
 to its size, which is its points. Each balloon is one of four colours, and every game draws new pop chances
 per pump between 10% and 50%, with green always the safest and red the riskiest.
 
-- **Known odds:** this game's pop chances are shown, so the task is finding the best stopping point.
-- **Hidden odds:** the pop chances stay secret. Estimate them from the pops you see; the game keeps a running
+- **Secret odds:** the pop chances are not shown. Estimate them from the pops you see; the game keeps a running
   tally per colour.
 - **Results** separate luck from skill: the expected value of your stopping decisions against the optimal plan,
   balloon by balloon, with the rule behind it (keep pumping while the pumps in the balloon are fewer than (1 − p) / p).

@@ -93,8 +93,7 @@ Page {
         }
         ScoreSection {
             title: "Balloon Risk"
-            entries: [{ key: "balloons", name: "Known odds", color: Theme.accent },
-                      { key: "balloons-hidden", name: "Hidden odds", color: Theme.orange }]
+            entries: [{ key: "balloons-hidden", name: "", color: Theme.accent }]
         }
         ScoreSection {
             title: "Memory"

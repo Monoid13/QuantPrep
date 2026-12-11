@@ -100,15 +100,11 @@ Page {
             glyph: "◉"
             tint: Theme.danger
             subtitle: "Pump ten balloons for points and bank before they pop. "
-                      + "Four colours, each with its own pop chance."
+                      + "Four colours, each with its own secret pop chance."
             stat: {
                 StatsStore.revision
-                const parts = []
-                if (StatsStore.hasScores("balloons"))
-                    parts.push("Best: " + StatsStore.best("balloons").toFixed(0))
-                if (StatsStore.hasScores("balloons-hidden"))
-                    parts.push("Hidden odds: " + StatsStore.best("balloons-hidden").toFixed(0))
-                return parts.join("  ·  ")
+                return StatsStore.hasScores("balloons-hidden")
+                       ? "Best: " + StatsStore.best("balloons-hidden").toFixed(0) : ""
             }
             onClicked: page.open("BalloonPage")
         }
