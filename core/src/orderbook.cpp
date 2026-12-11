@@ -325,7 +325,9 @@ std::string effectText(const OrderBook& before, const BookEvent& e)
                                          ? "; the other " + withCommas(e.quantity - filled) + " rest at " + price(e.price)
                                                + " as the new best " + own + "."
                                          : "; nothing is left to rest.";
-            return "It is priced through the best " + opp + ", so it trades first: " + fillsText(fills) + left;
+            const int oppBest = sideOf(before, other(e.side)).front().price;
+            return std::string(e.price == oppBest ? "It is priced at the best " : "It is priced through the best ") + opp
+                   + ", so it trades first: " + fillsText(fills) + left;
         }
         const std::vector<BookLevel>& levels = sideOf(before, e.side);
         if (levels.empty() || better(e.side, e.price, levels.front().price))
@@ -359,13 +361,33 @@ std::string effectText(const OrderBook& before, const BookEvent& e)
     return "";
 }
 
-// The book stays readable from the top three levels a side: the best prices after the events never come from
-// deeper than the original third level.
-bool withinShownLevels(const OrderBook& start, const OrderBook& end)
+// The ladder may show only the top three levels a side, so a sequence of events must be playable on those
+// alone: every cancel hits a level that is shown, no order trades past the shown depth, and the top of the book
+// ends up the same as on the full book.
+bool readableFromTopThree(const OrderBook& start, const std::vector<BookEvent>& events, const OrderBook& end)
 {
-    if (!end.valid() || start.bids.size() < 3 || start.asks.size() < 3)
+    if (!end.valid())
         return false;
-    return end.bestBid() >= start.bids[2].price && end.bestAsk() <= start.asks[2].price;
+    OrderBook shown = start;
+    if (shown.bids.size() > 3)
+        shown.bids.resize(3);
+    if (shown.asks.size() > 3)
+        shown.asks.resize(3);
+    for (const BookEvent& e : events) {
+        if (e.kind == EventKind::Cancel) {
+            const std::vector<BookLevel>& levels = sideOf(shown, e.side);
+            const bool found = std::any_of(levels.begin(), levels.end(), [&](const BookLevel& l) {
+                return l.price == e.price && l.size >= e.quantity;
+            });
+            if (!found)
+                return false;
+        }
+        shown = applyEvent(shown, e);
+        if (!shown.valid())
+            return false;
+    }
+    return shown.bestBid() == end.bestBid() && shown.bestAsk() == end.bestAsk()
+           && shown.bids.front().size == end.bids.front().size && shown.asks.front().size == end.asks.front().size;
 }
 
 // A random order that keeps the book valid. `crossing` makes it a marketable limit order.
@@ -678,12 +700,12 @@ BookQuestion queueQuestion(Random& rng)
     const std::string where = side == Side::Buy ? "bid" : "ask";
     q.text = "You join the " + where + " at " + price(p) + " with " + withCommas(y) + " lots, behind the " + withCommas(x)
              + " lots already there. Then " + withCommas(t) + " lots trade at " + price(p) + (trap ? ", " : " and ") + withCommas(c)
-             + " lots ahead of you cancel" + (trap ? ", and " + withCommas(behind) + " lots that joined after you cancel" : "") + ". ";
+             + " lots ahead of you cancel" + (trap ? ", and " + withCommas(behind) + " lots that joined behind you cancel" : "") + ". ";
     std::string working = "Price-time priority: trades fill the queue from the front, so only orders ahead of you matter. "
                           + withCommas(x) + " ahead " + kMinus + " " + withCommas(t) + " traded " + kMinus + " " + withCommas(c)
                           + " cancelled = " + withCommas(ahead) + " ahead.";
     if (trap)
-        working += " The " + withCommas(behind) + " lots that cancelled were behind you, so they change nothing.";
+        working += " The " + withCommas(behind) + " lots that cancelled were behind you, so they do not move you up.";
     if (rng.chance(0.5)) {
         q.text += "How many lots are ahead of you now?";
         q.explanation = working;
@@ -719,7 +741,7 @@ BookQuestion multiEvent(Random& rng)
             ok = book.valid();
             events.push_back(e);
         }
-        if (!ok || !withinShownLevels(q.book, book))
+        if (!ok || !readableFromTopThree(q.book, events, book))
             continue;
 
         const std::vector<Quantity> all = {Quantity::BestBid, Quantity::BestAsk, Quantity::Spread, Quantity::BidSize, Quantity::AskSize};

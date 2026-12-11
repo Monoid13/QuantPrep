@@ -100,7 +100,7 @@ Page {
                         "Asks (offers to sell) are above, bids (offers to buy) below. The best bid is the highest bid, the best ask the lowest ask; spread = best ask − best bid.",
                         "Price-time priority: better prices trade first, and at one price the orders that came first trade first.",
                         "A market order takes liquidity from the best price outward until it is filled.",
-                        "A limit order priced through the other side's best is marketable: it trades first, and the rest rests at its limit.",
+                        "A limit order priced at or through the other side's best is marketable: it trades first, and the rest rests at its limit.",
                         "Mid = (best bid + best ask) / 2. Microprice = (bid × ask size + ask × bid size) / (bid size + ask size), using the top-of-book sizes: it leans toward the side with less size.",
                         "Top-of-book imbalance = bid size / (bid size + ask size).",
                         "On the tape, B is a buyer-initiated trade (it lifted the ask) and S a seller-initiated one (it hit the bid)."
@@ -219,8 +219,9 @@ Page {
                     BookLadder {
                         Layout.fillWidth: true
                         snapshot: play.snapshot
-                        levels: play.height < 600 && !play.wide ? 3 : 4
-                        rowHeight: play.compact ? 20 : 24
+                        // Questions only need three levels a side; short screens (phones held either way) show just those.
+                        levels: play.height < 600 ? 3 : 4
+                        rowHeight: play.height < 450 ? 17 : play.compact ? 20 : 24
                     }
 
                     Rectangle {
