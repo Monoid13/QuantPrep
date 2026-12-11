@@ -265,6 +265,8 @@ void testProbability()
     check(std::abs(qp::expectedTossesForPattern("HT") - 4) < 1e-9, "HT takes 4 tosses");
     check(std::abs(qp::expectedTossesForPattern("HTH") - 10) < 1e-9, "HTH takes 10 tosses");
     check(std::abs(qp::expectedTossesForPattern("HHH") - 14) < 1e-9, "HHH takes 14 tosses");
+    check(std::abs(qp::normalUpperTail(0.0) - 0.5) < 1e-12, "half the normal lies above 0");
+    check(std::abs(qp::normalUpperTail(1.96) - 0.025) < 1e-3, "2.5% lies above 1.96");
     check(std::abs(qp::rerollValue(6, 0) - 3.5) < 1e-9, "die is worth 3.5");
     check(std::abs(qp::rerollValue(6, 1) - 4.25) < 1e-9, "one reroll is worth 4.25");
     check(std::abs(qp::rerollValue(6, 2) - 14.0 / 3.0) < 1e-9, "two rerolls are worth 4.67");
@@ -278,6 +280,8 @@ void testProbability()
                 check(q.answer >= 0.0 && q.answer <= 100.0, "percentages in range: " + q.text);
             check(q.tight > 0 && q.loose >= q.tight, "tolerances ordered");
             check(qp::gradeEstimate(q, q.answer) == qp::EstimateGrade::Exact, "the answer scores full marks");
+            if (q.topic == "Estimation")
+                check(q.explanation.find("so about ") != std::string::npos, "the normal estimate is worked out, not just named");
             check(qp::gradeEstimate(q, q.answer + (q.tight + q.loose) / 2) == qp::EstimateGrade::Close, "near misses score half");
             check(qp::gradeEstimate(q, q.answer + q.loose * 2 + 1) == qp::EstimateGrade::Wrong, "far misses score nothing");
         }

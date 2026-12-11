@@ -34,10 +34,20 @@ Page {
     function handleBack() {
         if (phase !== "setup" && phase !== "over") {
             stopAll()
+            saveBest() // leaving early still counts what you reached
             phase = "setup"
             return true
         }
         return false
+    }
+
+    // Records the game's best length, once, and only if at least one round was right.
+    property bool saved: false
+    function saveBest() {
+        if (saved || best <= 0)
+            return
+        saved = true
+        newBest = StatsStore.record(statsKey, best, {})
     }
 
     function stopAll() {
@@ -51,6 +61,7 @@ Page {
         lives = 3
         best = 0
         newBest = false
+        saved = false
         length = mode === "grid" ? 3 : 4
         nextRound()
     }
@@ -79,6 +90,7 @@ Page {
             shownDigit = -1
             phase = "show"
             digitTimer.step = 0
+            digitTimer.interval = 200 // a round cut short mid-digit left it at 700
             digitTimer.restart()
         }
     }
@@ -98,7 +110,7 @@ Page {
     function afterFeedback() {
         if (lives <= 0) {
             phase = "over"
-            newBest = StatsStore.record(statsKey, best, {})
+            saveBest()
             return
         }
         nextRound()

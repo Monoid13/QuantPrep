@@ -37,7 +37,7 @@ Page {
         id: game
         kind: page.kind
         onAnswered: (grade) => {
-            feedback.color = Theme.tint(page.gradeColor(grade), 0.4)
+            feedbackFlash.color = page.gradeColor(grade)
             flash.restart()
         }
         onGameOver: page.newBest = StatsStore.record(page.statsKey, score, {
@@ -54,7 +54,7 @@ Page {
             game.pressKey(String(event.key - Qt.Key_0))
         else if (t === "." || t === ",")
             game.pressKey(".")
-        else if (t === "-")
+        else if (t === "-" || t === "\u2212")
             game.pressKey("-")
         else if (event.key === Qt.Key_Backspace)
             game.pressKey("back")
@@ -214,15 +214,24 @@ Page {
                         border.width: 2
                         Label {
                             anchors.centerIn: parent
-                            text: (game.input === "" ? "Answer" : game.input) + (game.percent ? " %" : "")
+                            text: game.input === "" ? (game.percent ? "Answer in %" : "Answer")
+                                                    : game.input + (game.percent ? " %" : "")
                             color: game.input === "" ? Theme.textMuted : Theme.text
                             font.pixelSize: Math.min(28, parent.height * 0.5)
                             font.bold: game.input !== ""
                         }
+                        // A tinted overlay flashes the verdict, so the box keeps its own colour binding.
+                        Rectangle {
+                            id: feedbackFlash
+                            anchors.fill: parent
+                            radius: parent.radius
+                            opacity: 0
+                        }
                         SequentialAnimation {
                             id: flash
+                            PropertyAction { target: feedbackFlash; property: "opacity"; value: 0.4 }
                             PauseAnimation { duration: 140 }
-                            ColorAnimation { target: feedback; property: "color"; to: Theme.surface; duration: 220 }
+                            NumberAnimation { target: feedbackFlash; property: "opacity"; to: 0; duration: 220 }
                         }
                     }
                 }

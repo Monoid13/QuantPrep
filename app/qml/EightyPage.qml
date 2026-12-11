@@ -28,8 +28,7 @@ Page {
     EightyGame {
         id: game
         onAnswered: (verdict) => {
-            feedback.color = Theme.tint(verdict === "correct" ? Theme.accent
-                                       : verdict === "wrong" ? Theme.danger : Theme.textMuted, 0.4)
+            feedbackFlash.color = verdict === "correct" ? Theme.accent : verdict === "wrong" ? Theme.danger : Theme.textMuted
             flash.restart()
         }
         onGameOver: page.newBest = StatsStore.record(page.statsKey, score, {
@@ -46,7 +45,7 @@ Page {
             game.pressKey(String(event.key - Qt.Key_0))
         } else if (t === "." || t === ",") {
             game.pressKey(".")
-        } else if (t === "-") {
+        } else if (t === "-" || t === "\u2212") {
             game.pressKey("-")
         } else if (event.key === Qt.Key_Backspace) {
             game.pressKey("back")
@@ -228,10 +227,18 @@ Page {
                             font.pixelSize: Math.min(30, parent.height * 0.5)
                             font.bold: game.input !== ""
                         }
+                        // A tinted overlay flashes the verdict, so the box keeps its own colour binding.
+                        Rectangle {
+                            id: feedbackFlash
+                            anchors.fill: parent
+                            radius: parent.radius
+                            opacity: 0
+                        }
                         SequentialAnimation {
                             id: flash
+                            PropertyAction { target: feedbackFlash; property: "opacity"; value: 0.4 }
                             PauseAnimation { duration: 140 }
-                            ColorAnimation { target: feedback; property: "color"; to: Theme.surface; duration: 220 }
+                            NumberAnimation { target: feedbackFlash; property: "opacity"; to: 0; duration: 220 }
                         }
                     }
                 }

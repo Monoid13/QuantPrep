@@ -118,9 +118,16 @@ QString QuestionBank::addPhoto(const QString& id, const QUrl& source)
     // Pickers on Android hand back content:// URLs, which QFile and QImageReader can open as strings.
     const QString path = source.isLocalFile() ? source.toLocalFile() : source.toString();
     const QString dir = photosDir();
-    const QString base = QStringLiteral("q-%1-%2")
+    const QString stem = QStringLiteral("q-%1-%2")
                              .arg(QString::fromLatin1(QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha1).toHex().left(10)))
                              .arg(QDateTime::currentMSecsSinceEpoch());
+    // Two photos added in the same millisecond must not share a file: add a counter until the name is free.
+    auto freeName = [&](const QString& suffix) {
+        QString name = stem + QLatin1Char('.') + suffix;
+        for (int n = 2; QFileInfo::exists(dir + QLatin1Char('/') + name); ++n)
+            name = stem + QStringLiteral("-%1.").arg(n) + suffix;
+        return name;
+    };
 
     QImageReader reader(path);
     reader.setAutoTransform(true); // apply the camera's EXIF rotation once, so the stored image is upright
@@ -130,13 +137,13 @@ QString QuestionBank::addPhoto(const QString& id, const QUrl& source)
         constexpr int kMaxSide = 2048;
         if (std::max(image.width(), image.height()) > kMaxSide)
             image = image.scaled(kMaxSide, kMaxSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        name = base + QStringLiteral(".jpg");
+        name = freeName(QStringLiteral("jpg"));
         if (!image.save(dir + QLatin1Char('/') + name, "JPG", 88))
             return QStringLiteral("Could not save the photo.");
     } else {
         // Not an image Qt can decode (HEIC on some phones): keep the original file as it is.
         const QString suffix = QFileInfo(source.fileName()).suffix().toLower();
-        name = base + QLatin1Char('.') + (suffix.isEmpty() ? QStringLiteral("jpg") : suffix);
+        name = freeName(suffix.isEmpty() ? QStringLiteral("jpg") : suffix);
         if (!QFile::copy(path, dir + QLatin1Char('/') + name))
             return QStringLiteral("Could not read that image.");
     }
