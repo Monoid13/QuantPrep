@@ -26,10 +26,10 @@ Page {
     function begin() {
         newBest = false
         market.start()
-        const mid = market.suggestedMid
-        const w = Math.max(market.tick, Math.round(market.maxWidth / 2 / market.tick) * market.tick)
-        bid = mid - Math.floor(w / 2 / market.tick) * market.tick
-        ask = bid + w
+        // An even number of ticks wide, about half the maximum, so the quote centres exactly on the mid.
+        const halfTicks = Math.max(1, Math.round(market.maxWidth / 4 / market.tick))
+        bid = market.suggestedMid - halfTicks * market.tick
+        ask = market.suggestedMid + halfTicks * market.tick
     }
 
     function price(v) {
@@ -37,8 +37,10 @@ Page {
     }
 
     function money(v) {
-        const s = Math.abs(v).toFixed(Math.abs(v) % 1 === 0 ? 0 : 1)
-        return (v < 0 ? "−" : v > 0 ? "+" : "") + s
+        // Sign from the rounded value, so a tiny loss never shows as "−0".
+        const r = Math.round(v * 10) / 10
+        const s = Math.abs(r).toFixed(r % 1 === 0 ? 0 : 1)
+        return (r < 0 ? "−" : r > 0 ? "+" : "") + s
     }
 
     function shift(delta) {

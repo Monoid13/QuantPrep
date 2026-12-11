@@ -30,6 +30,8 @@ std::vector<ProbabilityQuestion> generateProbabilitySet(Random& rng, int count);
 
 // Building blocks, exposed for tests.
 double choose(int n, int k);
+// P(Z > z) for a standard normal Z.
+double normalUpperTail(double z);
 // Expected tosses of a fair coin until `pattern` (of H and T) first appears.
 double expectedTossesForPattern(const std::string& pattern);
 // Expected value of a d-sided die when you may reroll up to `rerolls` times, playing optimally.

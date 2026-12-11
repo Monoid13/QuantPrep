@@ -26,7 +26,8 @@ Page {
     }
 
     function dollars(v) {
-        return (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(0)
+        const r = Math.round(v) // sign from the rounded value, so a tiny loss shows as "$0"
+        return (r < 0 ? "−$" : "$") + Math.abs(r)
     }
 
     function signed(n) {

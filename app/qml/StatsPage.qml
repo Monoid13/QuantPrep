@@ -82,14 +82,14 @@ Page {
         ScoreSection {
             title: "Market making (P&L)"
             entries: [{ key: "market", name: "", color: Theme.accent }]
-            format: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(Math.abs(v) % 1 === 0 ? 0 : 1)
-            formatAverage: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1)
+            format: (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(r % 1 === 0 ? 0 : 1) }
+            formatAverage: (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1) }
         }
         ScoreSection {
             title: "ETF arbitrage (P&L)"
             entries: [{ key: "etf", name: "", color: Theme.blue }]
-            format: (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(0)
-            formatAverage: (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(0)
+            format: (v) => (Math.round(v) < 0 ? "−$" : "$") + Math.abs(Math.round(v))
+            formatAverage: (v) => (Math.round(v) < 0 ? "−$" : "$") + Math.abs(Math.round(v))
         }
         ScoreSection {
             title: "Balloon Risk"

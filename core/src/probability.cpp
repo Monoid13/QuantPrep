@@ -75,6 +75,11 @@ std::vector<double> diceSum(int n, int sides)
 
 } // namespace
 
+double normalUpperTail(double z)
+{
+    return 0.5 * std::erfc(z / std::sqrt(2.0));
+}
+
 double choose(int n, int k)
 {
     if (k < 0 || k > n)
@@ -265,11 +270,15 @@ ProbabilityQuestion generateProbabilityQuestion(Random& rng, int kind)
         double p = 0.0;
         for (int i = k; i <= n; ++i)
             p += std::exp(std::log(choose(n, i)) - n * std::log(2.0));
+        // The estimate the explanation walks through, with the continuity correction.
+        const double z = (k - 0.5 - n / 2.0) / sd;
+        const double normal = normalUpperTail(z);
         return percentQuestion("Flip a fair coin " + std::to_string(n) + " times. Estimate the chance of at least "
                                    + std::to_string(k) + " heads.",
                                p, "Normal approximation: mean " + std::to_string(n / 2) + ", sd " + std::to_string(sd)
-                                      + "; z = (" + std::to_string(k) + " \xE2\x88\x92 0.5 \xE2\x88\x92 " + std::to_string(n / 2) + ")/" + std::to_string(sd)
-                                      + ". Exact: " + pct(p),
+                                      + ", z = (" + std::to_string(k) + " \xE2\x88\x92 0.5 \xE2\x88\x92 " + std::to_string(n / 2) + ")/"
+                                      + std::to_string(sd) + " = " + fmt(z, 2) + ", so about " + pct(normal)
+                                      + ". The exact answer, scored here, is " + pct(p) + ".",
                                "Estimation", 1.5, 4.0);
     }
     default: {
