@@ -56,6 +56,7 @@ set(QUANTPREP_QML_FILES
     qml/ScoreSection.qml
     qml/OptionsPage.qml
     qml/BettingPage.qml
+    qml/MultitaskPage.qml
 )
 if(Qt6Multimedia_FOUND)
     list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
@@ -98,6 +99,7 @@ qt_add_qml_module(QuantPrep
         src/backup.h src/backup.cpp
         src/optionsgame.h src/optionsgame.cpp
         src/bettinggame.h src/bettinggame.cpp
+        src/multitaskgame.h src/multitaskgame.cpp
 )
 
 if(Qt6Multimedia_FOUND)

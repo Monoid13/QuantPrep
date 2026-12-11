@@ -48,6 +48,13 @@ working.
 **Memory.** Remember squares lit on a 7 × 7 grid, or digits flashed one at a time. Each success makes the next round
 longer; three mistakes end the game.
 
+**Split Focus.** A three-minute multitasking test like those in trading-firm assessments. Mark equations true or
+false (half are near misses, and each waits six seconds at most) while keeping drifting gauges inside their green
+bands with a tap. It gets busier every minute: a third gauge and harder sums in the second, faster gauges with
+sudden jumps in the last, plus flashing letters where you tap ALERT only for your target letter. Points are lost for
+wrong or slow answers, every second a gauge spends out of its band, needless taps and wrong alerts. Results show
+accuracy and reaction times for each task and how the score moved every 15 seconds.
+
 **Balloon Risk.** A risk-taking game like the ones in trading-firm assessments. Pump ten balloons for points and
 bank before they pop: a popped balloon loses everything in it. A balloon starts at size 0 and every pump adds 1
 to its size, which is its points. Each balloon is one of four colours, and every game draws new pop chances
@@ -117,11 +124,12 @@ The layout adapts to the device:
 ```
 poker/           Hold'em engine: table, hand evaluator, equity, bots, coach, drills, course (no Qt dependency)
 core/            Portable C++17 logic (no Qt dependency)
-  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting
+  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting, multitask
 tests/           Unit tests for the engines (CTest)
 app/
   src/           Qt controllers exposed to QML (ZetamacGame, QuestionBank, StatsStore, DeviceInsets,
-                 PokerData, PokerGame, PokerDrill, OptionsGame, BettingGame)
+                 PokerData, PokerGame, PokerDrill, OptionsGame, BettingGame,
+                 MultitaskGame)
   qml/           User interface
   data/questions.json  Bundled question bank
 ```

@@ -208,6 +208,23 @@ Page {
             onClicked: page.open("MemoryPage")
         }
 
+        GameCard {
+            title: "Split Focus"
+            tag: "ASSESSMENT"
+            glyph: "A|B"
+            tint: Theme.blue
+            subtitle: "Three minutes of multitasking: check equations while keeping drifting gauges in their "
+                      + "bands, then catch the target letter too."
+            stat: {
+                StatsStore.revision
+                if (!StatsStore.hasScores("multitask"))
+                    return ""
+                const b = Math.round(StatsStore.best("multitask"))
+                return "Best: " + (b < 0 ? "−" : "") + Math.abs(b)
+            }
+            onClicked: page.open("MultitaskPage")
+        }
+
         SectionLabel { text: "STUDY" }
 
         GameCard {

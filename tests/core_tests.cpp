@@ -4,6 +4,7 @@
 #include "quantcore/eighty.hpp"
 #include "quantcore/etfsim.hpp"
 #include "quantcore/market.hpp"
+#include "quantcore/multitask.hpp"
 #include "quantcore/options.hpp"
 #include "quantcore/probability.hpp"
 #include "quantcore/sequences.hpp"
@@ -494,6 +495,106 @@ void testBetting()
     check(wild.efficiency() < 0 && wild.overbets() > 0, "betting half every time destroys growth");
 }
 
+void testMultitask()
+{
+    qp::Random rng(180);
+    for (int level = 1; level <= 3; ++level) {
+        int trueCount = 0;
+        for (int i = 0; i < 1000; ++i) {
+            const auto e = qp::generateMtEquation(rng, level, 0);
+            const int value = e.op == '+' ? e.a + e.b : e.op == '-' ? e.a - e.b : e.a * e.b;
+            check(e.isTrue == (value == e.shown), "equation truth matches its sum: " + e.text);
+            check(e.shown >= 0 && value >= 0, "equations stay non-negative: " + e.text);
+            check(!e.text.empty() && e.text.find(" = " + std::to_string(e.shown)) != std::string::npos, "equation text shows the result");
+            trueCount += e.isTrue ? 1 : 0;
+        }
+        check(trueCount > 420 && trueCount < 580, "about half the equations are true");
+    }
+
+    const double dt = 0.05;
+    // Levels and gauges.
+    {
+        qp::Random r(1);
+        qp::MultitaskSim sim;
+        sim.start(r, 180);
+        check(sim.level() == 1 && sim.gauges().size() == 2, "level 1 with two gauges");
+        while (sim.time() < 59.9)
+            sim.step(dt, r);
+        check(sim.level() == 1 && !sim.alertVisible(), "still level 1 before a minute");
+        while (sim.time() < 61)
+            sim.step(dt, r);
+        check(sim.level() == 2 && sim.gauges().size() == 3, "level 2 after a minute, with three gauges");
+        while (sim.time() < 119.9)
+            sim.step(dt, r);
+        check(sim.alertMiss() + sim.alertHits() + sim.alertFalse() == 0, "no alerts before level 3");
+        while (sim.time() < 121)
+            sim.step(dt, r);
+        check(sim.level() == 3, "level 3 after two minutes");
+        while (!sim.finished())
+            sim.step(dt, r);
+        check(std::abs(sim.time() - 180) < 1e-9, "the simulation stops at its duration");
+        check(sim.score() < 0 && sim.mathMissed() > 20 && sim.mathCorrect() == 0, "an idle player loses points");
+        check(sim.inBandPercent() < 80, "untended gauges drift out of their band");
+        check(sim.buckets().size() == 12, "one bucket per 15 seconds");
+        double total = 0;
+        for (const auto& b : sim.buckets())
+            total += b.mathPoints - b.gaugePenalty + b.alertPoints;
+        check(std::abs(total - sim.score()) < 1e-6, "buckets add up to the score");
+    }
+
+    // A scripted player who answers right, fixes gauges at once and taps only the target letter.
+    for (int seed = 0; seed < 10; ++seed) {
+        qp::Random a(seed), b(seed);
+        qp::MultitaskSim good, idle;
+        good.start(a, 180);
+        idle.start(b, 180);
+        while (!good.finished()) {
+            good.step(dt, a);
+            if (good.time() - good.equation().shownAt >= 1.5)
+                good.answer(good.equation().isTrue, a);
+            for (int i = 0; i < static_cast<int>(good.gauges().size()); ++i)
+                if (good.gauges()[static_cast<std::size_t>(i)].outOfBand)
+                    good.tapGauge(i);
+            if (good.alertVisible() && good.alertLetter() == good.targetLetter())
+                good.tapAlert();
+        }
+        while (!idle.finished())
+            idle.step(dt, b);
+        check(good.mathWrong() == 0 && good.mathMissed() == 0 && good.mathCorrect() > 100, "the scripted player gets every equation");
+        check(good.alertFalse() == 0 && good.alertMiss() == 0 && good.wastedTaps() == 0, "the scripted player makes no slips");
+        check(good.inBandPercent() > 95, "tended gauges stay in band");
+        check(good.score() > 0 && good.score() > idle.score(), "the scripted player beats the idle one");
+    }
+
+    // Wasted taps and false alarms cost points.
+    {
+        qp::Random r(3);
+        qp::MultitaskSim sim;
+        sim.start(r, 180);
+        const double before = sim.score();
+        check(!sim.tapGauge(0) && sim.wastedTaps() == 1 && sim.score() == before + qp::kMtWastedTap, "tapping an in-band gauge is wasted");
+        check(!sim.tapAlert() && sim.alertFalse() == 0, "tapping ALERT with nothing showing does nothing");
+    }
+
+    // Same seed, same steps, same game.
+    {
+        qp::Random a(42), b(42);
+        qp::MultitaskSim x, y;
+        x.start(a, 180);
+        y.start(b, 180);
+        while (!x.finished()) {
+            x.step(1.0 / 30, a);
+            y.step(1.0 / 30, b);
+            if (x.time() - x.equation().shownAt > 2) {
+                x.answer(true, a);
+                y.answer(true, b);
+            }
+        }
+        check(x.score() == y.score() && x.equation().text == y.equation().text && x.mathCorrect() == y.mathCorrect(),
+              "the simulation is reproducible");
+    }
+}
+
 } // namespace
 
 int main()
@@ -510,6 +611,7 @@ int main()
     testEtfSim();
     testOptions();
     testBetting();
+    testMultitask();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }

@@ -12,6 +12,7 @@ add_library(quantcore STATIC
     include/quantcore/etfsim.hpp
     include/quantcore/options.hpp
     include/quantcore/betting.hpp
+    include/quantcore/multitask.hpp
     src/rational.cpp
     src/arithmetic.cpp
     src/answer_check.cpp
@@ -24,6 +25,7 @@ add_library(quantcore STATIC
     src/etfsim.cpp
     src/options.cpp
     src/betting.cpp
+    src/multitask.cpp
 )
 
 target_include_directories(quantcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
