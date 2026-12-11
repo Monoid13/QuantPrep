@@ -1,5 +1,7 @@
 #include "quizgame.h"
 
+#include "mistakedeck.h"
+
 #include "quantcore/answer_check.hpp"
 #include "quantcore/probability.hpp"
 #include "quantcore/sequences.hpp"
@@ -94,6 +96,7 @@ void QuizGame::start()
             it.loose = q.loose;
             it.answerText = decimal(q.answer) + (q.percent ? QStringLiteral("%") : QString());
             it.explanation = QString::fromStdString(q.explanation);
+            it.drill = qp::drillFromProbability(q);
             items_.push_back(it);
         }
     } else {
@@ -107,6 +110,7 @@ void QuizGame::start()
             it.answer = static_cast<double>(p.answer);
             it.answerText = number(p.answer);
             it.explanation = QString::fromStdString(p.rule);
+            it.drill = qp::drillFromSequence(p);
             items_.push_back(it);
         }
     }
@@ -163,7 +167,10 @@ void QuizGame::submit()
             grade = Grade::Correct;
         }
     }
-    record(grade, input_ + (it.percent ? QStringLiteral("%") : QString()));
+    const QString given = input_ + (it.percent ? QStringLiteral("%") : QString());
+    if (grade == Grade::Wrong)
+        MistakeDeck::instance()->add(it.drill, given, QStringLiteral("game"));
+    record(grade, given);
 }
 
 void QuizGame::skip()

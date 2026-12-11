@@ -9,7 +9,8 @@
 class QJsonObject;
 
 // Backs up and restores everything the app keeps on the device: questions, notes, highlights,
-// marks, photos, game scores, poker history and settings, as a single JSON file.
+// marks, photos, game scores and daily workouts, the mistake deck, poker history and settings, as a
+// single JSON file.
 //
 // Format: { "format": "quantprep-backup", "version": 1, "app": "1.7.0", "created": ISO time,
 //           "files": { "relative/path": base64, ... }, "settings": { key: value, ... } }

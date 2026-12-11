@@ -2,6 +2,8 @@
 
 #include "timedgame.h"
 
+#include "quantcore/drill.hpp"
+
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
@@ -75,6 +77,7 @@ private:
         double tight = 0.0;
         double loose = 0.0;
         QString explanation;
+        qp::DrillItem drill; // for the mistake deck
     };
     struct Result {
         Grade grade = Grade::Skipped;
