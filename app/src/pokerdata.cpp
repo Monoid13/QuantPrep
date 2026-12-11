@@ -65,6 +65,17 @@ PokerData::PokerData(QObject* parent)
     hl::statsFromJson(stats, hl::loadJson("stats"));
 }
 
+void PokerData::reload()
+{
+    settingsData = hl::Settings::load();
+    progress.load();
+    history.load();
+    stats = hl::StatsBook();
+    hl::statsFromJson(stats, hl::loadJson("stats"));
+    emit settingsChanged();
+    notifyChanged();
+}
+
 void PokerData::notifyChanged()
 {
     ++revision_;

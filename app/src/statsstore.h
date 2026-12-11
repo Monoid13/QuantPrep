@@ -26,6 +26,8 @@ public:
     Q_INVOKABLE int plays(const QString& game) const;
     Q_INVOKABLE QVariantList recentScores(const QString& game, int limit = 30) const;
     Q_INVOKABLE void clear(const QString& game = QString());
+    // Reads the scores from disk again (after a backup is restored).
+    Q_INVOKABLE void reload();
 
 signals:
     void changed();

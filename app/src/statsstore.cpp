@@ -113,6 +113,14 @@ QVariantList StatsStore::recentScores(const QString& game, int limit) const
     return list;
 }
 
+void StatsStore::reload()
+{
+    games_ = QJsonObject();
+    load();
+    ++revision_;
+    emit changed();
+}
+
 void StatsStore::clear(const QString& game)
 {
     if (game.isEmpty())

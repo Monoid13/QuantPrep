@@ -93,6 +93,7 @@ qt_add_qml_module(QuantPrep
         src/quizgame.h src/quizgame.cpp
         src/marketmaker.h src/marketmaker.cpp
         src/etftrader.h src/etftrader.cpp
+        src/backup.h src/backup.cpp
 )
 
 if(Qt6Multimedia_FOUND)
@@ -144,7 +145,10 @@ if(IOS)
         # into the Info.plist that Qt generates.
         XCODE_ATTRIBUTE_GENERATE_INFOPLIST_FILE YES
         XCODE_ATTRIBUTE_INFOPLIST_KEY_NSCameraUsageDescription "Take photos of your working and answers for the question bank."
-        XCODE_ATTRIBUTE_INFOPLIST_KEY_NSPhotoLibraryUsageDescription "Add photos of your working and answers to the question bank.")
+        XCODE_ATTRIBUTE_INFOPLIST_KEY_NSPhotoLibraryUsageDescription "Add photos of your working and answers to the question bank."
+        # Show the app's Documents folder (where backups are saved) in the Files app.
+        XCODE_ATTRIBUTE_INFOPLIST_KEY_UIFileSharingEnabled YES
+        XCODE_ATTRIBUTE_INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace YES)
 endif()
 
 # Android packages the app with the apk target instead (there it is a shared library).
