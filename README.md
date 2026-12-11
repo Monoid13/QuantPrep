@@ -9,6 +9,16 @@ It runs on Android and iOS, and on desktop for development.
 with configurable operand ranges and duration. There is no submit button: the next problem appears as soon as you
 type the right answer. Results show your average time per operation and your slowest problems.
 
+**Balloon Risk.** A risk-taking game like the ones in trading-firm assessments. Pump ten balloons for points and
+bank before they pop: a popped balloon loses everything in it. Each balloon is one of four colours, and riskier
+colours pay more per pump (green +1 at 5% pop chance per pump, blue +2 at 10%, yellow +4 at 20%, red +8 at 35%).
+
+- **Known odds:** the pop chances are shown, so the task is finding the best stopping point.
+- **Hidden odds:** every game draws new pop chances and keeps them secret. Estimate them from the pops you see;
+  the game keeps a running tally per colour.
+- **Results** separate luck from skill: the expected value of your stopping decisions against the optimal plan,
+  balloon by balloon, with the rule behind it (keep pumping while the pumps in the balloon are fewer than (1 − p) / p).
+
 **Question Bank.** Your own interview questions, with answers, hints and worked solutions. It starts empty: add
 questions on the device, import them as JSON, or bundle them in `app/data/questions.json`.
 
@@ -35,7 +45,7 @@ use public information.
 
 The poker engine comes from the Hold'em Lab project and lives in `poker/` as a plain C++17 library.
 
-**Progress.** Zetamac personal bests, averages and score history, plus question-bank progress by category.
+**Progress.** Zetamac and Balloon Risk personal bests, averages and score history, plus question-bank progress by category.
 
 ## Screen sizes
 

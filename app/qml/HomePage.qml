@@ -17,7 +17,7 @@ Page {
 
         Label {
             Layout.fillWidth: true
-            text: "Speed arithmetic, poker and interview questions for quant trading prep."
+            text: "Speed arithmetic, poker, risk-taking and interview questions for quant trading prep."
             color: Theme.textMuted
             font.pixelSize: 14
             wrapMode: Text.WordWrap
@@ -63,6 +63,25 @@ Page {
             onClicked: page.open("PokerHomePage")
         }
 
+        GameCard {
+            title: "Balloon Risk"
+            tag: "RISK"
+            glyph: "◉"
+            tint: Theme.danger
+            subtitle: "Pump ten balloons for points and bank before they pop. "
+                      + "Four colours, each with its own pop chance."
+            stat: {
+                StatsStore.revision
+                const parts = []
+                if (StatsStore.hasScores("balloons"))
+                    parts.push("Best: " + StatsStore.best("balloons").toFixed(0))
+                if (StatsStore.hasScores("balloons-hidden"))
+                    parts.push("Hidden odds: " + StatsStore.best("balloons-hidden").toFixed(0))
+                return parts.join("  ·  ")
+            }
+            onClicked: page.open("BalloonPage")
+        }
+
         Label {
             Layout.topMargin: 8
             text: "STUDY"
@@ -89,7 +108,7 @@ Page {
             title: "Progress"
             glyph: "↗"
             tint: Theme.blue
-            subtitle: "Zetamac personal bests, averages and score history, plus question-bank progress."
+            subtitle: "Zetamac and Balloon Risk personal bests, averages and score history, plus question-bank progress."
             onClicked: page.open("StatsPage")
         }
     }

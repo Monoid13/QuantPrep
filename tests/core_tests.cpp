@@ -1,8 +1,10 @@
 #include "quantcore/answer_check.hpp"
+#include "quantcore/balloon.hpp"
 #include "quantcore/arithmetic.hpp"
 #include "quantcore/highlights.hpp"
 #include "quantcore/rational.hpp"
 
+#include <cmath>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -151,6 +153,53 @@ void testHighlights()
     check(n == Spans{{0, 1, 3}, {2, 5, 0}, {5, 7, 1}, {7, 9, 0}}, "normalise clips, orders and resolves overlaps");
 }
 
+
+void testBalloons()
+{
+    // Brute-force the optimum and compare with the closed form.
+    for (double p : {0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5, 0.6}) {
+        int best = 0;
+        for (int n = 1; n < 500; ++n)
+            if (qp::balloonExpectedValue(p, 1, n) > qp::balloonExpectedValue(p, 1, best) + 1e-12)
+                best = n;
+        check(qp::balloonOptimalPumps(p) == best, "optimal pumps match brute force");
+    }
+    check(qp::balloonOptimalPumps(0.05) == 19, "green optimum");
+    check(qp::balloonOptimalPumps(0.10) == 9, "blue optimum");
+    check(qp::balloonOptimalPumps(0.20) == 4, "yellow optimum");
+    check(qp::balloonOptimalPumps(0.35) == 2, "red optimum");
+    check(std::abs(qp::balloonExpectedValue(0.5, 3, 2) - 1.5) < 1e-12, "expected value formula");
+
+    qp::Random rng(7);
+    for (bool hidden : {false, true}) {
+        for (int game = 0; game < 200; ++game) {
+            qp::BalloonRound round;
+            round.start(rng, hidden);
+            int banked = 0;
+            int balloons = 0;
+            while (!round.finished()) {
+                const int target = 1 + game % 6;
+                const int before = round.index();
+                const auto& t = round.types()[static_cast<std::size_t>(round.currentType())];
+                for (int i = 0; i < target && round.index() == before; ++i)
+                    if (round.pump(rng) == qp::PumpResult::Popped)
+                        check(round.pumps() == 0, "a pop moves to the next balloon");
+                if (round.index() == before) {
+                    check(round.pot() == target * t.pointsPerPump, "pot grows by points per pump");
+                    banked += round.bank();
+                }
+                ++balloons;
+            }
+            check(balloons == qp::BalloonRound::kBalloons, "ten balloons a game");
+            check(round.score() == banked, "score is the banked total");
+            check(round.pump(rng) == qp::PumpResult::Ignored, "no pumps after the game");
+            check(round.decisionExpected() <= round.optimalExpected() + 1e-9, "no plan beats the optimum");
+            for (const auto& t : round.types())
+                check(t.popChance >= 0.02 && t.popChance <= 0.6, "pop chances stay in range");
+        }
+    }
+}
+
 } // namespace
 
 int main()
@@ -159,6 +208,7 @@ int main()
     testArithmetic();
     testAnswerCheck();
     testHighlights();
+    testBalloons();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }
