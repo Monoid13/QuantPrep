@@ -31,6 +31,9 @@ std::string betPayoutText(double payout);
 // between 3% and 40%.
 BetOffer generateBetOffer(Random& rng, int tier);
 BetOffer generateBetOffer(Random& rng, int tier, bool favourable);
+// The number of different events (kind 0 is a stated chance, with betTierOneWordings() wordings in `b`).
+int betEventKindCount();
+int betTierOneWordings();
 // Plays the event out (rolls the dice, draws the cards) and says whether the bet won.
 bool drawBetOutcome(const BetOffer& offer, Random& rng);
 
