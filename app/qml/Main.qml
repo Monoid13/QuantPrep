@@ -48,23 +48,27 @@ ApplicationWindow {
         stack.replace(null, index === 0 ? homePage : Qt.resolvedUrl(tabs[index].page + ".qml"), {}, StackView.Immediate)
     }
 
+    // Returns false when there is nowhere to go back to: the Practice tab's own page with nothing open on it.
     function goBack() {
         const page = stack.currentItem
         if (page && page.handleBack && page.handleBack())
-            return
-        if (stack.depth > 1)
+            return true
+        if (stack.depth > 1) {
             stack.pop()
-        else if (currentTab !== 0)
+            return true
+        }
+        if (currentTab !== 0) {
             selectTab(0)
+            return true
+        }
+        return false
     }
 
     // Android's system back button arrives as a close request: navigate back instead of exiting.
     // From Study or Progress it goes to Practice first.
     onClosing: (close) => {
-        if (Qt.platform.os === "android" && (stack.depth > 1 || currentTab !== 0)) {
+        if (Qt.platform.os === "android" && goBack())
             close.accepted = false
-            goBack()
-        }
     }
 
     header: ToolBar {

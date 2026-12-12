@@ -18,6 +18,43 @@ Page {
     readonly property int columns: Math.max(4, Math.floor(columnWidth / 96))
     readonly property real cellWidth: Math.floor(columnWidth / columns)
     readonly property bool wide: columnWidth >= 560
+    // Short screens (phones in landscape): the search field folds into a header button and the Today cards
+    // shrink to one row, so the first row of icons still shows without scrolling.
+    readonly property bool compact: height > 0 && height < 420
+    property bool searchOpen: false
+    readonly property bool showSearch: !compact || searchOpen || query !== ""
+    // The Review card stacks its icon over its text when it sits beside a full-height Daily Workout card.
+    readonly property bool stackedReview: wide && !compact
+
+    property Component headerActions: ToolButton {
+        visible: !page.showSearch
+        Accessible.name: "Search games"
+        onClicked: page.openSearch()
+        // A magnifying glass.
+        contentItem: Item {
+            implicitWidth: 24
+            implicitHeight: 24
+            Rectangle {
+                x: 3
+                y: 3
+                width: 13
+                height: 13
+                radius: width / 2
+                color: "transparent"
+                border.width: 2
+                border.color: Theme.text
+            }
+            Rectangle {
+                x: 13
+                y: 16
+                width: 8
+                height: 2.5
+                radius: 1
+                rotation: 45
+                color: Theme.text
+            }
+        }
+    }
 
     readonly property var daily: StatsStore.revision >= 0 ? StatsStore.dailySummary(StatsStore.today) : ({})
     readonly property int dueCount: MistakeDeck.revision >= 0 ? MistakeDeck.dueCount(StatsStore.today) : 0
@@ -104,6 +141,30 @@ Page {
         if (text.trim() !== "")
             return [{ title: "RESULTS", items: games.filter(g => matches(g, text)) }]
         return sectionNames.map(s => ({ title: s, items: games.filter(g => g.section === s) }))
+    }
+
+    function openSearch() {
+        searchOpen = true
+        search.forceActiveFocus()
+    }
+
+    function closeSearch() {
+        query = ""
+        searchOpen = false
+        search.focus = false
+    }
+
+    // Back (Android's button) closes the sheet, then leaves a search, before the app goes anywhere else.
+    function handleBack() {
+        if (sheet.opened) {
+            sheet.close()
+            return true
+        }
+        if (searchOpen || query !== "") {
+            closeSearch()
+            return true
+        }
+        return false
     }
 
     function open(game) {
@@ -272,24 +333,24 @@ Page {
         TextField {
             id: search
             Layout.fillWidth: true
+            visible: page.showSearch
             Material.containerStyle: Material.Filled
             placeholderText: "Search games"
             inputMethodHints: Qt.ImhNoPredictiveText
             rightPadding: clearButton.visible ? clearButton.width + 4 : 16
             text: page.query
             onTextEdited: page.query = text
+            Keys.onEscapePressed: page.closeSearch()
 
             ToolButton {
                 id: clearButton
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                visible: search.text !== ""
+                visible: search.text !== "" || page.compact
                 text: "✕"
                 font.pixelSize: 16
-                onClicked: {
-                    page.query = ""
-                    search.focus = false
-                }
+                Accessible.name: "Clear search"
+                onClicked: page.closeSearch()
             }
         }
 
@@ -389,6 +450,7 @@ Page {
                     // The last seven days, today on the right.
                     RowLayout {
                         Layout.fillWidth: true
+                        visible: !page.compact
                         spacing: 0
                         Repeater {
                             model: page.daily.week
@@ -423,7 +485,7 @@ Page {
             Rectangle {
                 Layout.fillWidth: !page.wide
                 Layout.fillHeight: page.wide
-                Layout.preferredWidth: page.wide ? 210 : -1
+                Layout.preferredWidth: page.stackedReview ? 210 : page.wide ? Math.round((page.columnWidth - 12) * 0.44) : -1
                 implicitHeight: 64
                 radius: 20
                 color: reviewArea.pressed ? Theme.surfaceHigh : Theme.surface
@@ -440,10 +502,10 @@ Page {
                 GridLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 14
-                    anchors.rightMargin: page.wide ? 14 : 10
-                    anchors.topMargin: page.wide ? 14 : 0
-                    anchors.bottomMargin: page.wide ? 14 : 0
-                    columns: page.wide ? 1 : 4
+                    anchors.rightMargin: page.stackedReview ? 14 : 10
+                    anchors.topMargin: page.stackedReview ? 14 : 0
+                    anchors.bottomMargin: page.stackedReview ? 14 : 0
+                    columns: page.stackedReview ? 1 : 4
                     columnSpacing: 12
                     rowSpacing: 8
                     AppIcon {
@@ -454,7 +516,7 @@ Page {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.alignment: page.wide ? Qt.AlignTop : Qt.AlignVCenter
+                        Layout.alignment: page.stackedReview ? Qt.AlignTop : Qt.AlignVCenter
                         spacing: 1
                         Label {
                             Layout.fillWidth: true
@@ -491,13 +553,13 @@ Page {
                         }
                     }
                     Label {
-                        visible: !page.wide
+                        visible: !page.stackedReview
                         text: "›"
                         color: Theme.textMuted
                         font.pixelSize: 24
                     }
                     Item {
-                        visible: page.wide
+                        visible: page.stackedReview
                         Layout.fillHeight: true
                     }
                 }
@@ -564,6 +626,8 @@ Page {
 
         parent: Overlay.overlay
         modal: true
+        // Takes the keyboard focus so Escape (and Android's back button) closes it.
+        focus: true
         dim: true
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
         width: parent ? Math.min(parent.width, 560) : 0
