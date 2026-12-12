@@ -930,28 +930,29 @@ void testFermi()
     const auto exact = qp::scoreFermiQuote(5, 5, 5);
     check(exact.points == 100 && exact.hit && exact.quoted, "a zero-width hit scores 100");
     const auto above = qp::scoreFermiQuote(1, 2, 4);
-    check(above.points == 23 && !above.hit && std::abs(above.missDecades - std::log10(2.0)) < 1e-12, "missing by a factor of 2 scores 23");
-    check(points(1, 2, 2.2) == 81, "missing by 10% still scores 81");
+    check(above.points == 0 && !above.hit && std::abs(above.missDecades - std::log10(2.0)) < 1e-12, "missing by a factor of 2 scores 0");
+    check(points(1, 2, 2.2) == 76, "missing by 10% still scores 76");
+    check(points(1, 2, 2.4) == 64 && points(1, 2, 3) == 31, "missing by 20% scores 64, by 50% scores 31");
     check(points(1, 2, 8) == 0, "missing by a factor of 4 scores nothing");
     check(qp::scoreFermiQuote(2, 4, 2).hit && qp::scoreFermiQuote(2, 4, 4).hit, "the bid and the ask count as inside");
     for (double w : {1.5, 2.0, 4.0, 10.0})
         check(points(10 / w, 10 * w, 10) <= points(10 / std::sqrt(w), 10 * std::sqrt(w), 10), "widening a hit never helps");
 
-    // Properness: with log10(truth) ~ N(0, 0.3), quoting the 15th-85th percentiles (the 70% range, as alpha = 0.3)
+    // Properness: with log10(truth) ~ N(0, 0.3), quoting the 10th-90th percentiles (the 80% range, as alpha = 0.2)
     // beats narrower and wider ranges.
     {
         qp::Random r(42);
         const double sd = 0.3;
-        double p1585 = 0, p2575 = 0, p0595 = 0;
+        double p1090 = 0, p2575 = 0, p0595 = 0;
         const int samples = 20000;
         for (int i = 0; i < samples; ++i) {
             const double truth = std::pow(10.0, r.normal(0, sd));
             const auto pen = [&](double z) { return qp::scoreFermiQuote(std::pow(10.0, -z * sd), std::pow(10.0, z * sd), truth).penalty; };
-            p1585 += pen(1.0364);
+            p1090 += pen(1.2816);
             p2575 += pen(0.6745);
             p0595 += pen(1.6449);
         }
-        check(p1585 < p2575 && p1585 < p0595, "the 70% range minimises the expected penalty");
+        check(p1090 < p2575 && p1090 < p0595, "the 80% range minimises the expected penalty");
     }
 
     qp::Random rng(99);
