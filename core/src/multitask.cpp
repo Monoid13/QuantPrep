@@ -156,8 +156,10 @@ void MultitaskSim::step(double dt, Random& rng)
     for (MtGauge& g : gauges_) {
         g.velocity += (-0.8 * g.velocity - 0.05 * (g.value - 0.5)) * dt + noise * std::sqrt(dt) * rng.normal(0, 1);
         g.value += g.velocity * dt;
-        if (lvl >= 3 && rng.chance(kJumpRate * dt))
-            g.value += (rng.chance(0.5) ? 1 : -1) * rng.uniformReal(0.2, 0.3);
+        if (lvl >= 3 && rng.chance(kJumpRate * dt)) {
+            const double sign = rng.chance(0.5) ? 1.0 : -1.0;
+            g.value += sign * rng.uniformReal(0.2, 0.3);
+        }
         if (g.value < 0) {
             g.value = -g.value;
             g.velocity = std::abs(g.velocity);

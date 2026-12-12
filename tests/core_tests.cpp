@@ -22,6 +22,7 @@
 #include <cctype>
 #include <climits>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <optional>
@@ -1200,6 +1201,9 @@ void testDrill()
     e.percent = true;
     check(qp::gradeTyped(e, "41.5") == qp::DrillGrade::Correct && qp::gradeTyped(e, "38") == qp::DrillGrade::Correct, "within tight");
     check(qp::gradeTyped(e, "44") == qp::DrillGrade::Close && qp::gradeTyped(e, "35") == qp::DrillGrade::Close, "within loose");
+    check(qp::gradeTyped(e, "41%") == qp::DrillGrade::Correct && qp::gradeTyped(e, "44 %") == qp::DrillGrade::Close
+              && qp::gradeTyped(e, "0.4") == qp::DrillGrade::Wrong,
+          "a typed % sign keeps a percentage in percent");
     check(qp::gradeTyped(e, "46") == qp::DrillGrade::Wrong && qp::gradeTyped(e, "") == qp::DrillGrade::Wrong, "beyond loose");
     check(qp::drillPoints(qp::DrillGrade::Correct) == 1.0 && qp::drillPoints(qp::DrillGrade::Close) == 0.5
               && qp::drillPoints(qp::DrillGrade::Wrong) == 0.0 && qp::drillPoints(qp::DrillGrade::Skipped) == 0.0,
@@ -1357,6 +1361,34 @@ void testWorkout()
         seeds.insert(qp::workoutSeed(20798, s));
     check(seeds.size() == 7, "a seed per section");
     check(qp::workoutSeed(20798, 0) != qp::workoutSeed(20799, 0), "seeds change with the date");
+
+    // The same workout with every compiler and standard library: a fingerprint of a few days' questions,
+    // taken from a GCC/libstdc++ build and checked against Clang/libc++. A change here means the questions
+    // changed (or a draw depends on something unspecified, such as the order function arguments are
+    // evaluated in).
+    std::uint64_t hash = 14695981039346656037ULL;
+    const auto mix = [&hash](const std::string& text) {
+        for (unsigned char c : text) {
+            hash ^= c;
+            hash *= 1099511628211ULL;
+        }
+        hash ^= 0x1f;
+        hash *= 1099511628211ULL;
+    };
+    for (int day : {-1, 0, 20798, 20799, 21000}) {
+        for (const qp::DrillItem& d : qp::generateWorkout(day)) {
+            mix(qp::drillKey(d));
+            mix(d.answer);
+            for (const std::string& c : d.choices)
+                mix(c);
+        }
+    }
+    qp::Random practiceRng(12345);
+    for (const qp::DrillItem& d : qp::generateWorkout(practiceRng))
+        mix(qp::drillKey(d) + d.answer);
+    if (hash != 0x947695de7beccf89ULL)
+        std::cout << "workout fingerprint " << std::hex << hash << std::dec << "\n";
+    check(hash == 0x947695de7beccf89ULL, "workouts are the same on every platform");
 }
 
 } // namespace

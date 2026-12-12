@@ -37,8 +37,10 @@ void EtfSim::tick(Random& rng)
         int& m = mids_[static_cast<std::size_t>(i)];
         if (rng.chance(0.35))
             m += rng.chance(0.5) ? 1 : -1;
-        if (rng.chance(0.012)) // news: a sharp move the ETF has to catch up with
-            m += (rng.chance(0.5) ? 1 : -1) * rng.uniformInt(10, 40);
+        if (rng.chance(0.012)) { // news: a sharp move the ETF has to catch up with
+            const int sign = rng.chance(0.5) ? 1 : -1;
+            m += sign * rng.uniformInt(10, 40);
+        }
         m = std::max(500, m);
     }
     // The ETF market maker re-centres on the stocks now and then; in between, its quote is stale.
@@ -51,8 +53,10 @@ void EtfSim::tick(Random& rng)
             etfOffset_ = 0;
     }
     // Occasionally it mis-prices on its own (a large order, a fat finger).
-    if (etfOffset_ == 0 && rng.chance(0.008))
-        etfOffset_ = (rng.chance(0.5) ? 1 : -1) * rng.uniformInt(8, 20);
+    if (etfOffset_ == 0 && rng.chance(0.008)) {
+        const int sign = rng.chance(0.5) ? 1 : -1;
+        etfOffset_ = sign * rng.uniformInt(8, 20);
+    }
 }
 
 EtfSim::Quote EtfSim::quote(int instrument) const

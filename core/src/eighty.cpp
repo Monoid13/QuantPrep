@@ -69,7 +69,10 @@ EightyQuestion addSubtract(Random& rng)
 {
     const int places = rng.uniformInt(1, 2);
     const Rational a = Rational::fromScaled(rng.uniformInt(places == 1 ? 101 : 1001, places == 1 ? 9999 : 9999), places);
-    const Rational b = Rational::fromScaled(rng.uniformInt(places == 1 ? 101 : 1001, places == 1 ? 9999 : 9999), rng.uniformInt(1, places));
+    // One draw per statement: the order of evaluation of function arguments is unspecified, and the
+    // same seed has to give the same question with every compiler.
+    const int bPlaces = rng.uniformInt(1, places);
+    const Rational b = Rational::fromScaled(rng.uniformInt(places == 1 ? 101 : 1001, places == 1 ? 9999 : 9999), bPlaces);
     if (rng.chance(0.5))
         return {num(a) + " " + kMinus + " " + num(b), a - b, EightyCategory::AddSubtract, {}, 0};
     return {num(a) + " + " + num(b), a + b, EightyCategory::AddSubtract, {}, 0};
@@ -136,7 +139,8 @@ EightyQuestion squares(Random& rng)
         return {num(x) + "\xC2\xB2", x * x, EightyCategory::Squares, {}, 0};
     }
     default: {
-        const Rational x = Rational::fromScaled(rng.uniformInt(2, 12), rng.chance(0.5) ? 1 : 2);
+        const int places = rng.chance(0.5) ? 1 : 2;
+        const Rational x = Rational::fromScaled(rng.uniformInt(2, 12), places);
         return {num(x) + "\xC2\xB2", x * x, EightyCategory::Squares, {}, 0};
     }
     }
