@@ -24,6 +24,8 @@ const QString kFormat = QStringLiteral("quantprep-backup");
 constexpr int kVersion = 1;
 // Kept out of backups: the safety copy itself.
 const QString kSafetyDir = QStringLiteral("backups");
+// Also kept out: images picked for a question that has not been saved yet (see QuestionBank::stagePhoto).
+const QString kPendingDir = QStringLiteral("pending-photos");
 
 // A path from a backup is only accepted if it stays inside the data folder.
 bool safeRelativePath(const QString& path)
@@ -33,7 +35,7 @@ bool safeRelativePath(const QString& path)
     for (const QString& part : path.split(QLatin1Char('/')))
         if (part.isEmpty() || part == QLatin1String(".") || part == QLatin1String(".."))
             return false;
-    return !path.startsWith(kSafetyDir + QLatin1Char('/'));
+    return !path.startsWith(kSafetyDir + QLatin1Char('/')) && !path.startsWith(kPendingDir + QLatin1Char('/'));
 }
 
 QString openablePath(const QUrl& url)

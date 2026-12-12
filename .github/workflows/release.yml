@@ -1,6 +1,6 @@
 name: Release builds
 
-# Push a tag such as v1.0.0 to build the Android APK and the iOS zip and publish them on the Releases page.
+# Push a tag such as v1.0.0 to build the Android APK, the iOS zip and the Windows zip and publish them on the Releases page.
 # Pushes to other branches just build them and keep them as workflow artifacts (Actions > run > Artifacts).
 on:
   push:
@@ -143,6 +143,60 @@ jobs:
             **Android:** download `ToiletTrading-*-android-arm64.apk` on your phone, open it, and allow installing from this source when Android asks. Needs Android 9 or later on a 64-bit phone.
 
             **iPhone / iPad:** download the `.ipa` (or the `-ios.zip`, which also has instructions) and install it with [Sideloadly](https://sideloadly.io) or AltStore using your Apple ID. Apple only runs signed apps, so it can't be opened directly. Needs iOS 16 or later. With a free Apple ID, reinstall every 7 days.
+
+  # Windows desktop build: a zip with ToiletTrading.exe and the Qt files it needs. Unzip anywhere and run the exe.
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Qt
+        shell: bash
+        run: |
+          pip install "aqtinstall==3.2.*"
+          aqt install-qt windows desktop "$QT_VERSION" win64_msvc2022_64 -O "C:/Qt" -m qtmultimedia
+          echo "QT_DIR=C:/Qt/$QT_VERSION/msvc2022_64" >> "$GITHUB_ENV"
+
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "APP_VERSION=0.0.0-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build and test
+        shell: bash
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_DIR"
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+
+      - name: Package
+        shell: bash
+        run: |
+          set -o pipefail
+          OUT="ToiletTrading"
+          mkdir -p "$OUT"
+          cp build/app/QuantPrep.exe "$OUT/ToiletTrading.exe"
+          "$QT_DIR/bin/windeployqt.exe" --release --qmldir app/qml --no-translations --compiler-runtime "$OUT/ToiletTrading.exe"
+          test -f "$OUT/Qt6Quick.dll"
+          7z a "ToiletTrading-${APP_VERSION}-windows-x64.zip" "$OUT" > /dev/null
+          ls -l ToiletTrading-*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToiletTrading-windows
+          path: ToiletTrading-*-windows-x64.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ToiletTrading-*-windows-x64.zip
 
   # Unsigned iPhone build. Apple requires every app to be signed before it runs on a device, so the zip holds an
   # unsigned .ipa for a sideloading tool (Sideloadly, AltStore) that signs it with your own Apple ID.

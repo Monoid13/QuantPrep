@@ -8,12 +8,14 @@ ApplicationWindow {
     id: window
     readonly property bool mobile: DeviceInsets.mobile
 
-    // Phones and tablets always get the whole screen. On desktop, open a phone-shaped window
-    // that fits on the monitor.
-    width: mobile ? Screen.width : 412
-    height: mobile ? Screen.height : Math.max(560, Math.min(880, Screen.desktopAvailableHeight - 64))
-    minimumWidth: mobile ? 0 : 320
-    minimumHeight: mobile ? 0 : 480
+    // Phones and tablets always get the whole screen. On desktop (the Windows exe, macOS, Linux), open a
+    // phone-shaped window that fits on the monitor; it can be resized or maximised, and pages then keep
+    // their content in a centred column (Theme.maxContentWidth) while the backgrounds fill the window.
+    // Sizes are in device-independent pixels: Qt applies the monitor's display scaling itself.
+    width: mobile ? Screen.width : Math.min(440, Screen.desktopAvailableWidth)
+    height: mobile ? Screen.height : Math.max(560, Math.min(900, Screen.desktopAvailableHeight - 64))
+    minimumWidth: mobile ? 0 : 360
+    minimumHeight: mobile ? 0 : 560
     visible: true
     title: "Toilet Trading"
     color: Theme.background
@@ -93,11 +95,14 @@ ApplicationWindow {
         // Keep the title clear of the status bar and any notch.
         implicitHeight: 56 + DeviceInsets.top
 
+        // In a wide window the title and actions line up with the page's centred content column.
         RowLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
             anchors.topMargin: DeviceInsets.top
-            anchors.leftMargin: 4 + DeviceInsets.left
-            anchors.rightMargin: 4 + DeviceInsets.right
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.horizontalCenterOffset: (DeviceInsets.left - DeviceInsets.right) / 2
+            width: Math.min(parent.width - 8 - DeviceInsets.left - DeviceInsets.right, Theme.maxContentWidth + 24)
             spacing: 0
 
             ToolButton {

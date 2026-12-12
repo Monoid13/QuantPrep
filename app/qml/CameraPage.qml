@@ -11,9 +11,13 @@ Page {
     title: "Take photo"
     background: Rectangle { color: "black" }
 
+    // The question the photo is for. Left empty (a question that is not saved yet), the page only
+    // reports the photo with captured() and the opener keeps it until the question is saved.
     property string questionId: ""
     property string error: ""
     property bool saving: false
+
+    signal captured(url file)
 
     CameraPermission {
         id: permission
@@ -37,8 +41,15 @@ Page {
         imageCapture: ImageCapture {
             id: capture
             onImageSaved: (requestId, path) => {
-                const problem = QuestionBank.addPhoto(page.questionId, "file://" + path)
+                // A local path as a file URL (Windows paths start with a drive letter, not a slash).
+                const file = (path.startsWith("/") ? "file://" : "file:///") + path
                 page.saving = false
+                if (page.questionId === "") {
+                    page.captured(file)
+                    page.StackView.view.pop()
+                    return
+                }
+                const problem = QuestionBank.addPhoto(page.questionId, file)
                 if (problem !== "")
                     page.error = problem
                 else
