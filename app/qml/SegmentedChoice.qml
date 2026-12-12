@@ -32,8 +32,11 @@ Rectangle {
                 Accessible.checkable: true
                 Accessible.checked: selected
                 onClicked: {
-                    segmented.currentIndex = index
+                    // The owner's binding usually follows the choice; set it here only if it did not, so a
+                    // currentIndex bound to a setting keeps tracking it when that setting changes elsewhere.
                     segmented.activated(index)
+                    if (segmented.currentIndex !== index)
+                        segmented.currentIndex = index
                 }
 
                 background: Item {
