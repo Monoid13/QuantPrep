@@ -5,6 +5,23 @@ It runs on Android and iOS, and on desktop for development.
 
 ## Features
 
+**Daily Workout.** One fixed set of 30 untimed questions per local calendar day: 10 arithmetic, 4 from 80 in 8,
+4 number sequences, 3 probability and EV estimates, 3 options questions (one per difficulty tier), 3 order-book
+questions (one per tier) and 3 Fermi order-of-magnitude choices. The questions come from seeds made from the date
+alone, so everyone gets the same workout on the same date (with the same app version). A right answer scores 1 and
+a close estimate ½, out of 30; after a wrong or close answer the right one and the working stay up until Continue.
+The first finish of the day is recorded (End finishes early, with the rest counted as skipped); replays of a done
+day and random practice workouts are not. The streak counts consecutive days with a recorded workout and stays
+alive until the end of the day after the last one.
+
+**Review Mistakes.** Every wrong answer (not skips or near misses) in 80 in 8, Number Sequences, Probability & EV,
+Options Basics, Order Book and the Daily Workout is saved to a deck and brought back on a Leitner schedule: after
+1 day in box 1, 3 days in box 2 and 7 days in box 3. A right answer moves a card up a box, and a right answer from
+box 3 masters it; a wrong answer (or a skip) sends it back to box 1, and missing the same question again in a game
+does too. A review plays up to 20 due cards with the choices in a new order. When nothing is due, Practise early
+plays the cards due next without changing the schedule. Saving can be switched off, and the deck keeps up to 300
+cards.
+
 **Zetamac Arithmetic.** The classic 120-second speed drill. Addition, subtraction, multiplication and division
 with configurable operand ranges and duration. There is no submit button: the next problem appears as soon as you
 type the right answer. Results show your average time per operation and your slowest problems.
@@ -125,7 +142,8 @@ The poker engine comes from the Hold'em Lab project and lives in `poker/` as a p
 **Progress.** Personal bests, averages and score history, plus question-bank progress by category.
 
 **Back up & restore.** On the Progress screen, Export backup saves everything in one `.json` file: your questions,
-notes, highlights, solved and review marks, photos, game scores, poker history and settings. Import backup restores
+notes, highlights, solved and review marks, photos, game scores, daily workouts, the mistake deck, poker history and
+settings. Import backup restores
 it on a reinstalled app or a new phone, replacing what is there; a safety copy of the current data is kept first, so
 the import can be undone. On iPhone the backup is saved to Files › On My iPhone › QuantPrep.
 
@@ -146,12 +164,13 @@ The layout adapts to the device:
 poker/           Hold'em engine: table, hand evaluator, equity, bots, coach, drills, course (no Qt dependency)
 core/            Portable C++17 logic (no Qt dependency)
   include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting, multitask,
-                       orderbook, fermi
+                       orderbook, fermi, random, calendar, drill, leitner, workout
 tests/           Unit tests for the engines (CTest)
 app/
   src/           Qt controllers exposed to QML (ZetamacGame, QuestionBank, StatsStore, DeviceInsets,
                  PokerData, PokerGame, PokerDrill, OptionsGame, BettingGame,
-                 MultitaskGame, OrderBookGame, FermiMarkets)
+                 MultitaskGame, OrderBookGame, FermiMarkets, DrillRunner, DailyWorkout,
+                 MistakeDeck, ReviewSession)
   qml/           User interface
   data/questions.json  Bundled question bank
 ```
@@ -184,6 +203,9 @@ ctest --test-dir build --output-on-failure
 ```
 
 To build and test only the core library without Qt, add `-DQUANTPREP_BUILD_APP=OFF` to the first command.
+
+To try the Daily Workout, streaks and review due dates on other days, set `QUANTPREP_TODAY=YYYY-MM-DD` in the
+environment; the app then takes that as the local date.
 
 ### Android
 
@@ -263,7 +285,9 @@ back.
 
 ## Data storage
 
-Scores (`stats.json`), user questions (`questions.json`) and per-question progress, stars, notes and highlights
-(`progress.json`) are stored in the platform's app data directory. Highlights store the text they cover, so they
+Scores (`stats.json`, with Daily Workout results under `daily`, each with its date), the mistake deck
+(`review.json`; one that cannot be read is moved aside to `review.corrupt.json`), user questions
+(`questions.json`) and per-question progress, stars, notes and highlights (`progress.json`) are stored in the
+platform's app data directory. Highlights store the text they cover, so they
 are moved or dropped correctly if a question's wording changes. Poker settings, progress, hand history and
 opponent reads are stored under `poker/` in the same folder. Game settings are stored with `QSettings`.

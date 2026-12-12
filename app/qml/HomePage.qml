@@ -31,6 +31,47 @@ Page {
             wrapMode: Text.WordWrap
         }
 
+        SectionLabel { text: "TODAY" }
+
+        GameCard {
+            title: "Daily Workout"
+            tag: { StatsStore.revision; return StatsStore.dailySummary(StatsStore.today).doneToday ? "DONE" : "DAILY" }
+            glyph: "☀"
+            tint: Theme.accent
+            subtitle: "Today's 30 questions: arithmetic, 80 in 8, sequences, probability, options, order book and "
+                      + "Fermi. Same set for everyone, new each day."
+            stat: {
+                StatsStore.revision
+                const d = StatsStore.dailySummary(StatsStore.today)
+                if (d.days === 0)
+                    return ""
+                const days = d.streak + (d.streak === 1 ? " day" : " days")
+                if (d.doneToday)
+                    return "Streak " + days + "  ·  Today " + (Number.isInteger(d.todayScore) ? d.todayScore.toFixed(0)
+                                                                                          : d.todayScore.toFixed(1)) + " / 30"
+                return d.streak > 0 ? "Streak " + days + ": do today's to keep it" : "Last streak over: start a new one"
+            }
+            onClicked: page.open("DailyPage")
+        }
+
+        GameCard {
+            title: "Review Mistakes"
+            tag: {
+                MistakeDeck.revision
+                const n = MistakeDeck.dueCount(StatsStore.today)
+                return n > 0 ? n + " DUE" : ""
+            }
+            glyph: "↺"
+            tint: Theme.warning
+            subtitle: "Wrong answers come back after 1, 3 and 7 days until you've got them right three times."
+            stat: {
+                MistakeDeck.revision
+                const s = MistakeDeck.summary(StatsStore.today)
+                return s.total > 0 ? s.active + " in deck  ·  " + s.retired + " mastered" : ""
+            }
+            onClicked: page.open("ReviewPage")
+        }
+
         SectionLabel { text: "MENTAL MATHS" }
 
         GameCard {

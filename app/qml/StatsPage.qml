@@ -115,13 +115,49 @@ Page {
         Label {
             width: Math.min(page.width - 96, 300)
             wrapMode: Text.WordWrap
-            text: "All game scores and solved / review marks will be erased. "
-                  + "Stars, notes and highlights are kept."
+            text: "All game scores, the daily streak and solved / review marks will be erased. "
+                  + "Stars, notes, highlights and the mistake deck are kept."
         }
     }
 
     PageColumn {
         anchors.fill: parent
+
+        SectionCard {
+            id: dailyCard
+            title: "Daily workout"
+            readonly property var daily: StatsStore.revision >= 0 ? StatsStore.dailySummary(StatsStore.today) : ({})
+            RowLayout {
+                spacing: 8
+                StatTile { label: "Current streak"; value: dailyCard.daily.streak; valueColor: Theme.accent }
+                StatTile { label: "Best streak"; value: dailyCard.daily.bestStreak }
+                StatTile { label: "Days"; value: dailyCard.daily.days }
+            }
+        }
+        ScoreSection {
+            title: "Daily workout scores"
+            entries: [{ key: "daily", name: "", color: Theme.accent }]
+            format: (v) => Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)
+            formatAverage: (v) => v.toFixed(1)
+        }
+        SectionCard {
+            id: deckCard
+            title: "Review deck"
+            readonly property var deck: MistakeDeck.revision >= 0 ? MistakeDeck.summary(StatsStore.today) : ({})
+            RowLayout {
+                spacing: 8
+                StatTile { label: "Due"; value: deckCard.deck.due; valueColor: Theme.warning }
+                StatTile { label: "In deck"; value: deckCard.deck.active }
+                StatTile { label: "Mastered"; value: deckCard.deck.retired; valueColor: Theme.accent }
+            }
+            AccentButton {
+                implicitHeight: 44
+                font.pixelSize: 15
+                outlined: true
+                text: "Open review"
+                onClicked: page.StackView.view.push(Qt.resolvedUrl("ReviewPage.qml"))
+            }
+        }
 
         SectionCard {
             title: "Zetamac Arithmetic"
@@ -259,8 +295,8 @@ Page {
             Label {
                 Layout.fillWidth: true
                 text: "Save everything in one file: your questions, notes, highlights, solved and review marks, "
-                      + "photos, game scores, poker history and settings. Restore it after reinstalling, or on "
-                      + "a new phone."
+                      + "photos, game scores, the daily streak, the mistake deck, poker history and settings. "
+                      + "Restore it after reinstalling, or on a new phone."
                 color: Theme.textMuted
                 font.pixelSize: 13
                 wrapMode: Text.WordWrap
