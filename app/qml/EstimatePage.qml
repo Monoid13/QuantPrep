@@ -102,7 +102,7 @@ Page {
                     model: [
                         "Type an estimate and press OK. Within 5% of the exact answer scores a point; within 15% scores half.",
                         "Every answer moves on to a new problem. Skip if one looks slow: there is no penalty.",
-                        "Three levels: two- and three-digit sums first, then long division, roots and ratios, then decimals, chains and growth.",
+                        "Three levels: quick products, quotients and percentages first, then long division, roots and ratios, then dividing by decimals, chains and growth.",
                         "Ratio questions are answered in percent: type 37 for 37%."
                     ]
                     Label {
