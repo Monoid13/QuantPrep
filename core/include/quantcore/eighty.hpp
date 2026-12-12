@@ -32,10 +32,17 @@ struct EightyQuestion {
     // Five choices, the answer among them at `correct`; the others are near misses.
     std::vector<Rational> choices;
     int correct = 0;
+    // Which template of the category the question was made from (0 .. eightyVariantCount - 1).
+    int variant = 0;
 };
 
+// The number of question templates in a category.
+int eightyVariantCount(EightyCategory category);
+// A question from a random template of the category, or from the given one.
 EightyQuestion generateEightyQuestion(Random& rng, EightyCategory category);
-// `count` questions, the categories spread evenly and the order shuffled.
+EightyQuestion generateEightyQuestion(Random& rng, EightyCategory category, int variant);
+// `count` questions, the categories spread evenly and the order shuffled. Within a category the templates
+// take turns (each appears at most ceil(10 / templates) times in ten), and no question text repeats.
 std::vector<EightyQuestion> generateEightyPaper(Random& rng, int count = 80);
 
 // Formats a number the way the questions show it: plain decimals, with − for negatives.

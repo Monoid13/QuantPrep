@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <set>
+#include <utility>
 
 namespace qp {
 
@@ -146,11 +148,14 @@ std::string maxText(double a, double b)
     return "max(" + n(a) + " " + kMinus + " " + n(b) + ", 0)";
 }
 
-OptionsQuestion payoff(Random& rng)
+OptionsQuestion payoffMore(Random& rng, int variant);
+
+OptionsQuestion payoff(Random& rng, int variant)
 {
+    if (variant >= 4)
+        return payoffMore(rng, variant);
     const int strike = 5 * rng.uniformInt(7, 36);
-    const int kind = rng.uniformInt(0, 7);
-    const bool isCall = kind % 2 == 0;
+    const bool isCall = rng.chance(0.5);
     const bool itm = rng.chance(0.65);
     const int d = rng.uniformInt(1, 15);
     const int spot = strike + (isCall == itm ? d : -d);
@@ -167,7 +172,7 @@ OptionsQuestion payoff(Random& rng)
     NumberStyle style;
     style.allowNegative = true;
     const auto cat = OptionsCategory::Payoff;
-    switch (kind / 2) {
+    switch (variant) {
     case 0:
         return numeric(rng, cat, "You are long " + article(option) + " " + option + "." + atExpiry + " What is the payoff?", rule, own,
                        {other, raw, -own, std::abs(raw), own + 5}, style);
@@ -188,8 +193,12 @@ OptionsQuestion payoff(Random& rng)
     }
 }
 
-OptionsQuestion intrinsicValue(Random& rng)
+OptionsQuestion intrinsicMore(Random& rng, int variant);
+
+OptionsQuestion intrinsicValue(Random& rng, int variant)
 {
+    if (variant >= 3)
+        return intrinsicMore(rng, variant);
     const auto cat = OptionsCategory::IntrinsicValue;
     const int strike = 5 * rng.uniformInt(7, 36);
     const bool isCall = rng.chance(0.5);
@@ -205,7 +214,7 @@ OptionsQuestion intrinsicValue(Random& rng)
                                   + std::string(isCall ? "max(S " + kMinus + " K, 0) = " + maxText(spot, strike)
                                                        : "max(K " + kMinus + " S, 0) = " + maxText(strike, spot))
                                   + " = " + n(own) + ".";
-    switch (rng.uniformInt(0, 2)) {
+    switch (variant) {
     case 0:
         return numeric(rng, cat, "The stock is at " + i2s(spot) + ". " + capitalised(article(option)) + " " + option + " costs " + n(price) + ". What is its time value?",
                        intrinsic + " Time value is the rest of the price: " + n(price) + " " + kMinus + " " + n(own)
@@ -230,8 +239,12 @@ OptionsQuestion intrinsicValue(Random& rng)
     }
 }
 
-OptionsQuestion putCallParity(Random& rng)
+OptionsQuestion parityMore(Random& rng, int variant);
+
+OptionsQuestion putCallParity(Random& rng, int variant)
 {
+    if (variant >= 5)
+        return parityMore(rng, variant);
     const auto cat = OptionsCategory::PutCallParity;
     const int strike = 5 * rng.uniformInt(8, 36);
     const int spot = strike + rng.uniformInt(-10, 10);
@@ -241,7 +254,7 @@ OptionsQuestion putCallParity(Random& rng)
     const std::string parity = "Put-call parity: C " + kMinus + " P = S " + kMinus + " K";
     NumberStyle style;
     style.step = 0.5;
-    switch (rng.uniformInt(0, 4)) {
+    switch (variant) {
     case 0: {
         const double put = std::max(0.0, -sk) + half(rng, 1, 8);
         const double call = put + sk;
@@ -312,64 +325,120 @@ OptionsQuestion putCallParity(Random& rng)
     }
 }
 
-OptionsQuestion spreads(Random& rng)
+// Vertical spreads: {bull call, bear put} bought for a debit, {bear call, bull put} sold for a credit, each
+// asked for its most profit, most loss, breakeven or the P&L at a given price (variants 0..15), and the call
+// butterfly (16..18).
+OptionsQuestion spreads(Random& rng, int variant)
 {
     const auto cat = OptionsCategory::Spreads;
+    NumberStyle style;
+    style.step = 0.5;
+    if (variant >= 16) {
+        const int k = 5 * rng.uniformInt(8, 30);
+        const int w = rng.chance(0.5) ? 5 : 10;
+        const double c = half(rng, 0.5, w - 0.5);
+        const std::string intro = "Butterfly: buy one " + i2s(k - w) + " call, sell two " + i2s(k) + " calls and buy one "
+                                  + i2s(k + w) + " call, same expiry, for a net cost of " + n(c) + ". ";
+        const std::string pays = "It pays nothing outside " + i2s(k - w) + "\xE2\x80\x93" + i2s(k + w) + " and most, " + i2s(w)
+                                 + ", at " + i2s(k) + ".";
+        if (variant == 16)
+            return numeric(rng, cat, intro + "What is the most you can make?",
+                           pays + " Take off the cost: " + i2s(w) + " " + kMinus + " " + n(c) + " = " + n(w - c) + ".",
+                           w - c, {static_cast<double>(w), w + c, c, 2.0 * w - c}, style);
+        if (variant == 17)
+            return numeric(rng, cat, intro + "What is the lower breakeven at expiry?",
+                           pays + " Above " + i2s(k - w) + " it pays the stock minus " + i2s(k - w) + ", which covers the "
+                               + n(c) + " at " + i2s(k - w) + " + " + n(c) + " = " + n(k - w + c) + ".",
+                           k - w + c, {k - c, k - w - c, k + w - c, static_cast<double>(k - w)}, style);
+        const int spot = k + rng.uniformInt(-w - 5, w + 5);
+        const double pays0 = std::max(0.0, static_cast<double>(w - std::abs(spot - k)));
+        style.allowNegative = true;
+        return numeric(rng, cat, intro + "At expiry the stock is at " + i2s(spot) + ". What is your profit or loss?",
+                       pays + " At " + i2s(spot) + " it pays " + n(pays0) + "; less the " + n(c) + " it cost: " + n(pays0 - c) + ".",
+                       pays0 - c, {pays0, -c, pays0 + c, w - c, c - pays0}, style);
+    }
+    const int structure = variant / 4; // 0 bull call, 1 bear put, 2 bear call, 3 bull put
+    const int ask = variant % 4;       // 0 most profit, 1 most loss, 2 breakeven, 3 P&L at a price
     const int width = rng.chance(0.5) ? 5 : 10;
     const int low = 5 * rng.uniformInt(6, 34);
     const int high = low + width;
     const double net = half(rng, 1, width - 1.0);
     const double cheap = half(rng, 0.5, 6);
     const double dear = cheap + net;
-    const bool bull = rng.chance(0.5);
-    const std::string name = bull ? "Bull call spread" : "Bear put spread";
-    const std::string legs = bull ? "buy the " + i2s(low) + " call for " + n(dear) + " and sell the " + i2s(high)
-                                        + " call for " + n(cheap)
-                                  : "buy the " + i2s(high) + " put for " + n(dear) + " and sell the " + i2s(low)
-                                        + " put for " + n(cheap);
-    const std::string cost = "The spread costs " + n(dear) + " " + kMinus + " " + n(cheap) + " = " + n(net) + ".";
-    const std::string intro = name + ": " + legs + ", same expiry. ";
-    NumberStyle style;
-    style.step = 0.5;
-    switch (rng.uniformInt(0, 2)) {
+    const bool debit = structure < 2;
+    const bool calls = structure == 0 || structure == 2;
+    static const char* const names[] = {"Bull call spread", "Bear put spread", "Bear call spread", "Bull put spread"};
+    // The option nearer the money is the dear one: the low-strike call, the high-strike put.
+    const int dearStrike = calls ? low : high;
+    const int cheapStrike = calls ? high : low;
+    const std::string kindName = calls ? " call" : " put";
+    const std::string legs = debit ? "buy the " + i2s(dearStrike) + kindName + " for " + n(dear) + " and sell the "
+                                         + i2s(cheapStrike) + kindName + " for " + n(cheap)
+                                   : "sell the " + i2s(dearStrike) + kindName + " for " + n(dear) + " and buy the "
+                                         + i2s(cheapStrike) + kindName + " for " + n(cheap);
+    const std::string cost = debit ? "The spread costs " + n(dear) + " " + kMinus + " " + n(cheap) + " = " + n(net) + "."
+                                   : "You take in " + n(dear) + " " + kMinus + " " + n(cheap) + " = " + n(net) + ".";
+    const std::string intro = std::string(names[structure]) + ": " + legs + ", same expiry. ";
+    const double maxProfit = debit ? width - net : net;
+    const double maxLoss = debit ? net : width - net;
+    // Call spreads break even `net` above the low strike, put spreads `net` below the high one.
+    const double be = calls ? low + net : high - net;
+    switch (ask) {
     case 0:
         return numeric(rng, cat, intro + "What is the most you can make?",
-                       cost + " At best it pays the gap between the strikes, " + i2s(width) + ", so the most you make is "
-                           + i2s(width) + " " + kMinus + " " + n(net) + " = " + n(width - net) + ".",
-                       width - net, {static_cast<double>(width), width + net, net, width - dear}, style);
+                       cost + (debit ? " At best it pays the gap between the strikes, " + i2s(width) + ", so the most you make is "
+                                           + i2s(width) + " " + kMinus + " " + n(net) + " = " + n(maxProfit) + "."
+                                     : " At best both options expire worthless and you keep all of it: " + n(net) + "."),
+                       maxProfit, {static_cast<double>(width), width + net, debit ? net : width - net, dear, width - dear}, style);
     case 1:
         return numeric(rng, cat, intro + "What is the most you can lose?",
-                       cost + " If both options expire worthless you lose all of it: " + n(net) + ".",
-                       net, {static_cast<double>(width), dear, width - net, dear + cheap}, style);
-    default: {
-        const double be = bull ? low + net : high - net;
+                       cost + (debit ? " If both options expire worthless you lose all of it: " + n(net) + "."
+                                     : " At worst you pay out the gap between the strikes, " + i2s(width) + ", so you lose "
+                                           + i2s(width) + " " + kMinus + " " + n(net) + " = " + n(maxLoss) + "."),
+                       maxLoss, {static_cast<double>(width), dear, debit ? width - net : net, dear + cheap, width + net}, style);
+    case 2:
         return numeric(rng, cat, intro + "At what stock price at expiry do you break even?",
-                       cost + (bull ? " The bought call has to pay that back, so the stock must reach " + i2s(low)
-                                          + " + " + n(net) + " = " + n(be) + "."
-                                    : " The bought put has to pay that back, so the stock must fall to " + i2s(high)
-                                          + " " + kMinus + " " + n(net) + " = " + n(be) + "."),
+                       cost + (calls ? " The stock must be " + n(net) + " above " + i2s(low) + " for the " + i2s(low)
+                                           + " call to be worth that: " + i2s(low) + " + " + n(net) + " = " + n(be) + "."
+                                     : " The stock must be " + n(net) + " below " + i2s(high) + " for the " + i2s(high)
+                                           + " put to be worth that: " + i2s(high) + " " + kMinus + " " + n(net) + " = " + n(be) + "."),
                        be,
-                       bull ? std::vector<double>{low - net, high + net, high - net, low + dear}
-                            : std::vector<double>{high + net, low - net, low + net, high - dear},
+                       calls ? std::vector<double>{low - net, high + net, high - net, low + dear}
+                             : std::vector<double>{high + net, low - net, low + net, high - dear},
                        style);
+    default: {
+        const int spot = low + rng.uniformInt(-5, width + 5);
+        const double inside = calls ? std::min<double>(width, std::max(0, spot - low))
+                                    : std::min<double>(width, std::max(0, high - spot));
+        const double pnl = debit ? inside - net : net - inside;
+        style.allowNegative = true;
+        return numeric(rng, cat, intro + "At expiry the stock is at " + i2s(spot) + ". What is your profit or loss?",
+                       cost + " At " + i2s(spot) + " the spread is worth " + n(inside) + " (between 0 and " + i2s(width) + "). "
+                           + (debit ? "Profit = " + n(inside) + " " + kMinus + " " + n(net) : "Profit = " + n(net) + " " + kMinus + " " + n(inside))
+                           + " = " + n(pnl) + ".",
+                       pnl, {inside, -pnl, debit ? inside + net : net + inside, maxProfit, -maxLoss}, style);
     }
     }
 }
 
-OptionsQuestion straddles(Random& rng)
+OptionsQuestion straddlesMore(Random& rng, int variant);
+
+OptionsQuestion straddles(Random& rng, int variant)
 {
+    if (variant >= 5)
+        return straddlesMore(rng, variant);
     const auto cat = OptionsCategory::Straddles;
     const double call = half(rng, 1.5, 9);
     const double put = half(rng, 1.5, 9);
     const double total = call + put;
     NumberStyle style;
     style.step = 0.5;
-    if (rng.chance(0.5)) {
+    if (variant < 3) {
         const int strike = 5 * rng.uniformInt(8, 36);
         const std::string intro = "You buy the " + i2s(strike) + " straddle: the call for " + n(call) + " and the put for "
                                   + n(put) + ". ";
         const std::string paid = "You paid " + n(call) + " + " + n(put) + " = " + n(total) + " in all.";
-        switch (rng.uniformInt(0, 2)) {
+        switch (variant) {
         case 0:
             return numeric(rng, cat, intro + "What is the upper breakeven at expiry?",
                            paid + " Above the strike only the call pays, so the stock must rise to " + i2s(strike) + " + "
@@ -397,7 +466,7 @@ OptionsQuestion straddles(Random& rng)
     const std::string intro = "You buy a strangle: the " + i2s(low) + " put for " + n(put) + " and the " + i2s(high)
                               + " call for " + n(call) + ". ";
     const std::string paid = "You paid " + n(total) + " in all.";
-    if (rng.chance(0.5))
+    if (variant == 3)
         return numeric(rng, cat, intro + "What is the upper breakeven at expiry?",
                        paid + " Above " + i2s(high) + " only the call pays, so the stock must reach " + i2s(high) + " + "
                            + n(total) + " = " + n(high + total) + ".",
@@ -414,8 +483,12 @@ struct Horizon {
     const char* root; // √T as written in the working
 };
 
-OptionsQuestion straddleRule(Random& rng)
+OptionsQuestion straddleRuleMore(Random& rng, int variant);
+
+OptionsQuestion straddleRule(Random& rng, int variant)
 {
+    if (variant >= 2)
+        return straddleRuleMore(rng, variant);
     const auto cat = OptionsCategory::StraddleRule;
     static const std::vector<Horizon> horizons = {
         {1.0, "one-year", "1"}, {0.25, "three-month", "0.5"}, {1.0 / 12, "one-month", "0.29"}, {1.0 / 52, "one-week", "0.139"}};
@@ -424,7 +497,7 @@ OptionsQuestion straddleRule(Random& rng)
     const double sigma = rng.pick(vols);
     const std::string rule = "The rule of thumb: an at-the-money straddle costs about 0.8 " + kTimes + " " + kSigma + " "
                              + kTimes + " S " + kTimes + " " + kRoot + "T.";
-    if (rng.chance(0.6)) {
+    if (variant == 0) {
         const Horizon& h = rng.pick(horizons);
         const double price = straddleApprox(spot, sigma, h.years);
         NumberStyle style;
@@ -462,10 +535,14 @@ OptionsQuestion straddleRule(Random& rng)
                    style);
 }
 
-OptionsQuestion delta(Random& rng)
+OptionsQuestion deltaMore(Random& rng, int variant);
+
+OptionsQuestion delta(Random& rng, int variant)
 {
+    if (variant >= 5)
+        return deltaMore(rng, variant);
     const auto cat = OptionsCategory::Delta;
-    switch (rng.uniformInt(0, 4)) {
+    switch (variant) {
     case 0: {
         static const std::vector<double> deltas = {0.2, 0.25, 0.3, 0.4, 0.45, 0.6, 0.7, 0.75, 0.8};
         const int count = 10 * rng.uniformInt(1, 5);
@@ -561,10 +638,14 @@ std::string signs(bool gamma, bool theta, bool vega)
     return "Gamma " + s(gamma) + ", theta " + s(theta) + ", vega " + s(vega);
 }
 
-OptionsQuestion greeksBounds(Random& rng)
+OptionsQuestion greeksMore(Random& rng, int variant);
+
+OptionsQuestion greeksBounds(Random& rng, int variant)
 {
+    if (variant >= 2)
+        return greeksMore(rng, variant);
     const auto cat = OptionsCategory::GreeksBounds;
-    if (rng.chance(0.5)) {
+    if (variant == 0) {
         static const char* const positions[] = {"a long straddle", "a short straddle", "a long call", "a long put",
                                                 "a short put", "a short call", "a long strangle", "a short strangle"};
         const int which = rng.uniformInt(0, 7);
@@ -582,7 +663,7 @@ OptionsQuestion greeksBounds(Random& rng)
                            signs(isLong, !isLong, isLong), wrong);
     }
 
-    // Which quote breaks a no-arbitrage bound? Same stock, same expiry, no interest.
+    // Which quote breaks a no-arbitrage bound? Same stock, same expiry (unless a quote says), no interest.
     const int spot = 10 * rng.uniformInt(6, 15);
     const int lo = spot - 10, hi = spot + 10;
     const auto callText = [](int k, double price) { return i2s(k) + " call at " + n(price); };
@@ -613,12 +694,422 @@ OptionsQuestion greeksBounds(Random& rng)
                                       + " = 20: buy it, sell the stock and exercise."},
         {i2s(lo) + " and " + i2s(spot) + " calls at 20 and 6",
          "Two calls 10 apart can differ in price by at most 10, the most the spread between them can pay."},
+        {i2s(spot) + " call at 6 for one month, 5 for three months",
+         "With no interest a longer-dated call is worth at least the shorter one with the same strike: it has every "
+         "right the short one has, for longer. Buy the three-month call and sell the one-month call."},
+        {i2s(lo) + " and " + i2s(spot) + " puts at 2 and 14",
+         "Two puts 10 apart can differ in price by at most 10: the put spread between them never pays more than 10."},
+        {putText(hi, 5), "The put is below its intrinsic value of " + i2s(hi) + " " + kMinus + " " + i2s(spot)
+                             + " = 10: buy it, buy the stock and exercise."},
     };
     const Bad& pick = rng.pick(bad);
     return textChoices(rng, cat,
-                       "The stock is at " + i2s(spot) + ", no interest, all options have the same expiry. Which of these prices "
-                       "is impossible without an arbitrage? (Judge each answer on its own.)",
+                       "The stock is at " + i2s(spot) + ", no interest, all options have the same expiry unless a quote says "
+                       "otherwise. Which of these prices is impossible without an arbitrage? (Judge each answer on its own.)",
                        pick.why, pick.text, fine);
+}
+
+OptionsQuestion payoffMore(Random& rng, int variant)
+{
+    const auto cat = OptionsCategory::Payoff;
+    NumberStyle style;
+    style.allowNegative = true;
+    switch (variant) {
+    case 4: { // covered call
+        const int strike = 5 * rng.uniformInt(7, 36);
+        const int bought = strike - rng.uniformInt(1, 10);
+        const double premium = half(rng, 1, 6);
+        const int spot = strike + rng.uniformInt(-15, 15);
+        const double owed = callPayoff(spot, strike);
+        const double profit = (spot - bought) - owed + premium;
+        return numeric(rng, cat,
+                       "You bought the stock at " + i2s(bought) + " and sold the " + i2s(strike) + " call for " + n(premium)
+                           + ". At expiry the stock is at " + i2s(spot) + ". What is your profit?",
+                       "Stock: " + i2s(spot) + " " + kMinus + " " + i2s(bought) + " = " + n(spot - bought) + ". The call you sold costs you "
+                           + maxText(spot, strike) + " = " + n(owed) + ". Plus the premium: " + n(spot - bought) + " " + kMinus + " "
+                           + n(owed) + " + " + n(premium) + " = " + n(profit) + ".",
+                       profit, {spot - bought + premium, (spot - bought) - owed, (spot - bought) + owed + premium, owed, profit - 2 * premium}, style);
+    }
+    case 5: { // protective put
+        const int bought = 5 * rng.uniformInt(8, 36);
+        const int strike = bought - 5 * rng.uniformInt(0, 2);
+        const double premium = half(rng, 1, 6);
+        const int spot = bought + rng.uniformInt(-20, 15);
+        const double paid = putPayoff(spot, strike);
+        const double profit = (spot - bought) + paid - premium;
+        return numeric(rng, cat,
+                       "You bought the stock at " + i2s(bought) + " and the " + i2s(strike) + " put for " + n(premium)
+                           + ". At expiry the stock is at " + i2s(spot) + ". What is your profit?",
+                       "Stock: " + n(spot - bought) + ". The put pays " + maxText(strike, spot) + " = " + n(paid) + ". Less the premium: "
+                           + n(spot - bought) + " + " + n(paid) + " " + kMinus + " " + n(premium) + " = " + n(profit) + ".",
+                       profit, {spot - bought - premium, (spot - bought) + paid, (spot - bought) - paid - premium, paid - premium, -premium}, style);
+    }
+    case 6: { // the stock price from the payoff
+        const int strike = 5 * rng.uniformInt(7, 36);
+        const bool isCall = rng.chance(0.5);
+        const int pays = rng.uniformInt(1, 15);
+        const int spot = isCall ? strike + pays : strike - pays;
+        NumberStyle plain;
+        return numeric(rng, cat,
+                       "A long " + i2s(strike) + "-strike " + (isCall ? "call" : "put") + " pays " + i2s(pays)
+                           + " at expiry. Where is the stock?",
+                       std::string(isCall ? "A call pays the amount the stock is above the strike: " + i2s(strike) + " + " + i2s(pays)
+                                          : "A put pays the amount the stock is below the strike: " + i2s(strike) + " " + kMinus + " " + i2s(pays))
+                           + " = " + i2s(spot) + ".",
+                       spot, {static_cast<double>(isCall ? strike - pays : strike + pays), static_cast<double>(pays),
+                              static_cast<double>(strike), static_cast<double>(isCall ? strike + 2 * pays : strike - 2 * pays)}, plain);
+    }
+    default: { // call spread payoff
+        const int low = 5 * rng.uniformInt(7, 34);
+        const int width = rng.chance(0.5) ? 5 : 10;
+        const int high = low + width;
+        const int spot = low + rng.uniformInt(-5, width + 8);
+        const double payoff = std::min<double>(width, std::max(0, spot - low));
+        return numeric(rng, cat,
+                       "Long the " + i2s(low) + " call, short the " + i2s(high) + " call; at expiry the stock is at " + i2s(spot)
+                           + ". What does the spread pay?",
+                       "The long call pays " + maxText(spot, low) + ", the short call costs " + maxText(spot, high)
+                           + ": together between 0 and " + i2s(width) + ", here " + n(payoff) + ".",
+                       payoff, {static_cast<double>(spot - low), static_cast<double>(width), callPayoff(spot, high),
+                                static_cast<double>(high - spot)}, style);
+    }
+    }
+}
+
+OptionsQuestion intrinsicMore(Random& rng, int variant)
+{
+    const auto cat = OptionsCategory::IntrinsicValue;
+    switch (variant) {
+    case 3: { // which strike is in the money
+        const int spot = 5 * rng.uniformInt(10, 30);
+        const bool isCall = rng.chance(0.5);
+        const int depth = 5 * rng.uniformInt(1, 3);
+        const std::string name = isCall ? " call" : " put";
+        const int sign = isCall ? 1 : -1;
+        const std::string answer = "The " + i2s(spot - sign * depth) + name;
+        std::vector<std::string> wrong;
+        for (int k = 0; k < 4; ++k)
+            wrong.push_back("The " + i2s(spot + sign * 5 * k) + name);
+        return textChoices(rng, cat, "The stock is at " + i2s(spot) + ". Which of these is in the money?",
+                           std::string(isCall ? "A call is in the money when its strike is below the stock price; at " + i2s(spot)
+                                              : "A put is in the money when its strike is above the stock price; at " + i2s(spot))
+                               + " the option is exactly at the money, which is not in the money.",
+                           answer, wrong);
+    }
+    case 4: { // intrinsic value of contracts
+        const int contracts = rng.uniformInt(2, 20);
+        const int strike = 5 * rng.uniformInt(7, 36);
+        const int spot = strike + rng.uniformInt(1, 15);
+        const double total = contracts * 100.0 * (spot - strike);
+        NumberStyle style;
+        style.grid = 1;
+        style.step = 100;
+        return numeric(rng, cat,
+                       "You hold " + i2s(contracts) + " call contracts, each on 100 shares, with strike " + i2s(strike)
+                           + ". The stock is at " + i2s(spot) + ". What is their total intrinsic value in dollars?",
+                       "Each share is worth " + i2s(spot) + " " + kMinus + " " + i2s(strike) + " = " + i2s(spot - strike) + "; "
+                           + i2s(contracts) + " " + kTimes + " 100 shares " + kTimes + " " + i2s(spot - strike) + " = $" + n(total) + ".",
+                       total, {contracts * (spot - strike) * 1.0, total * 10, 100.0 * (spot - strike), total / 2}, style);
+    }
+    default: { // a call below intrinsic value
+        const int strike = 5 * rng.uniformInt(7, 36);
+        const int spot = strike + rng.uniformInt(3, 15);
+        const double gap = half(rng, 0.5, 2.5);
+        const double price = (spot - strike) - gap;
+        NumberStyle style;
+        style.step = 0.5;
+        return numeric(rng, cat,
+                       "The stock is at " + i2s(spot) + " and the " + i2s(strike) + " call is offered at " + n(price)
+                           + ". What riskless profit per share do you make by buying it, selling the stock and exercising?",
+                       "Exercising buys the stock at " + i2s(strike) + " to cover the sale at " + i2s(spot) + ": " + i2s(spot - strike)
+                           + " in all, for an option that cost " + n(price) + ". Profit " + n(gap) + ".",
+                       gap, {static_cast<double>(spot - strike), price, gap * 2, gap + 1}, style);
+    }
+    }
+}
+
+OptionsQuestion parityMore(Random& rng, int variant)
+{
+    const auto cat = OptionsCategory::PutCallParity;
+    const int strike = 5 * rng.uniformInt(8, 36);
+    const std::string k = i2s(strike);
+    if (variant == 5) { // synthetics
+        static const char* const positions[] = {"long the call and short the put", "short the call and long the put",
+                                                "long the stock and long the put", "long the stock and short the call"};
+        const int which = rng.uniformInt(0, 3);
+        const std::vector<std::string> all = {"Long stock at " + k, "Short stock at " + k, "A " + k + " call plus " + k + " in cash",
+                                              "A short " + k + " put plus " + k + " in cash"};
+        std::vector<std::string> wrong;
+        for (int i = 0; i < 4; ++i)
+            if (i != which)
+                wrong.push_back(all[static_cast<std::size_t>(i)]);
+        wrong.push_back("A long " + k + " straddle");
+        wrong.push_back(k + " in cash");
+        const std::string why[] = {
+            "At expiry the call pays above the strike and the short put costs you below it: either way you end up "
+            "buying the stock at the strike.",
+            "The short call and long put mean you sell the stock at the strike whatever happens.",
+            "Put-call parity: S + P = C + K. The stock with a put below it behaves like a call plus cash.",
+            "Put-call parity: S " + kMinus + " C = K " + kMinus + " P. A covered call is a short put plus cash."};
+        return textChoices(rng, cat,
+                           "No interest; the " + k + "-strike options have the same expiry. Being " + positions[which] + " is the same as:",
+                           why[which], all[static_cast<std::size_t>(which)], wrong);
+    }
+    // a straddle priced from the call
+    const int spot = strike + rng.uniformInt(-10, 10);
+    const double sk = spot - strike;
+    const double put = std::max(0.0, -sk) + half(rng, 1, 8);
+    const double call = put + sk;
+    NumberStyle style;
+    style.step = 0.5;
+    return numeric(rng, cat,
+                   "No interest. The stock is at " + i2s(spot) + " and the " + k + "-strike call costs " + n(call)
+                       + ". What does the " + k + " straddle (the call plus the put, same expiry) cost?",
+                   "Parity gives the put: P = C " + kMinus + " S + K = " + n(put) + ". Straddle = C + P = 2C " + kMinus + " (S " + kMinus
+                       + " K) = " + n(call + put) + ".",
+                   call + put, {2 * call, call + sk, 2 * call + sk, call}, style);
+}
+
+OptionsQuestion straddlesMore(Random& rng, int variant)
+{
+    const auto cat = OptionsCategory::Straddles;
+    const double call = half(rng, 1.5, 9);
+    const double put = half(rng, 1.5, 9);
+    const double total = call + put;
+    NumberStyle style;
+    style.step = 0.5;
+    if (variant == 5 || variant == 6) {
+        const int strike = 5 * rng.uniformInt(8, 36);
+        const std::string intro = "You sell the " + i2s(strike) + " straddle: the call for " + n(call) + " and the put for "
+                                  + n(put) + ". ";
+        if (variant == 5)
+            return numeric(rng, cat, intro + "What is the most you can make?",
+                           "You keep the whole premium, " + n(total) + ", if the stock ends exactly at " + i2s(strike) + ".",
+                           total, {call, put, 2 * total, std::max(call, put)}, style);
+        const int spot = strike + rng.uniformInt(-20, 20);
+        const double move = std::abs(spot - strike);
+        style.allowNegative = true;
+        return numeric(rng, cat, intro + "At expiry the stock is at " + i2s(spot) + ". What is your profit or loss?",
+                       "You took in " + n(total) + " and pay out the distance from the strike, " + n(move) + ": " + n(total) + " "
+                           + kMinus + " " + n(move) + " = " + n(total - move) + ".",
+                       total - move, {move - total, total, total + move, -move}, style);
+    }
+    if (variant == 7) { // strangle P&L
+        const int low = 5 * rng.uniformInt(8, 34);
+        const int high = low + 10;
+        const int spot = low + rng.uniformInt(-15, 25);
+        const double pays = putPayoff(spot, low) + callPayoff(spot, high);
+        style.allowNegative = true;
+        return numeric(rng, cat,
+                       "You buy a strangle: the " + i2s(low) + " put for " + n(put) + " and the " + i2s(high) + " call for " + n(call)
+                           + ". At expiry the stock is at " + i2s(spot) + ". What is your profit or loss?",
+                       "It pays " + n(pays) + " at " + i2s(spot) + " (nothing between " + i2s(low) + " and " + i2s(high)
+                           + "), less the " + n(total) + " paid: " + n(pays - total) + ".",
+                       pays - total, {pays, -total, total - pays, pays + total, std::abs(spot - (low + high) / 2.0) - total}, style);
+    }
+    // the move needed to break even, in percent
+    const int strike = 5 * rng.uniformInt(8, 36);
+    const double movePct = 100.0 * total / strike;
+    style.grid = 0.1;
+    style.gap = 0.3;
+    style.step = 0.5;
+    style.suffix = "%";
+    return numeric(rng, cat,
+                   "The " + i2s(strike) + " straddle costs " + n(total) + ". By what percentage must the stock move by expiry for a "
+                   "buyer to break even?",
+                   "It must move by the premium, " + n(total) + ": " + n(total) + " / " + i2s(strike) + " = " + n(std::round(movePct * 10) / 10) + "%.",
+                   movePct, {100.0 * call / strike, 200.0 * total / strike, 50.0 * total / strike, total}, style);
+}
+
+OptionsQuestion straddleRuleMore(Random& rng, int variant)
+{
+    const auto cat = OptionsCategory::StraddleRule;
+    switch (variant) {
+    case 2: { // rule of 16
+        static const std::vector<int> vols = {16, 20, 24, 32, 40, 48};
+        const int spot = 10 * rng.uniformInt(5, 20);
+        const int vol = rng.pick(vols);
+        const double move = spot * vol / 1600.0;
+        NumberStyle style;
+        style.gap = std::max(0.01, move * 0.1);
+        style.step = std::max(0.05, move * 0.25);
+        return numeric(rng, cat,
+                       "The stock is at " + i2s(spot) + " and its volatility is " + i2s(vol) + "% a year. Roughly how far does it move "
+                       "in a day (one standard deviation)?",
+                       "There are about 256 trading days, and " + kRoot + "256 = 16: daily vol " + kAbout + " " + i2s(vol) + "% / 16 = "
+                           + n(vol / 16.0) + "%, so " + n(vol / 16.0) + "% of " + i2s(spot) + " = " + n(move) + ".",
+                       move, {spot * vol / 25200.0, spot * vol / 100.0, spot * vol / 1200.0, move * 16 / 100.0 * 16, move * 2}, style);
+    }
+    case 3: { // scaling with the square root of time
+        const int price = rng.uniformInt(2, 10);
+        const int which = rng.uniformInt(0, 2);
+        static const int months[] = {4, 9};
+        NumberStyle style;
+        style.grid = 0.1;
+        if (which < 2) {
+            const int m = months[which];
+            const double root = m == 4 ? 2.0 : 3.0;
+            style.gap = 0.5;
+            return numeric(rng, cat,
+                           "The one-month at-the-money straddle costs " + i2s(price) + ". Roughly what does the " + i2s(m)
+                               + "-month one cost (same volatility)?",
+                           "Straddles grow with " + kRoot + "T: " + kRoot + i2s(m) + " = " + n(root) + ", so about " + i2s(price) + " "
+                               + kTimes + " " + n(root) + " = " + n(price * root) + ".",
+                           price * root, {price * 1.0 * m, price / root, static_cast<double>(price), price * (m / 2.0)}, style);
+        }
+        const double week = price * std::sqrt(12.0 / 52.0);
+        style.gap = 0.2;
+        return numeric(rng, cat,
+                       "The one-month at-the-money straddle costs " + i2s(price) + ". Roughly what does the one-week one cost (same volatility)?",
+                       "Straddles grow with " + kRoot + "T: a week is about 12/52 of a month, and " + kRoot + "(12/52) " + kAbout
+                           + " 0.48, so about " + n(std::round(week * 10) / 10) + ".",
+                       week, {price / 4.0, price * 12.0 / 52.0, static_cast<double>(price), price / 2.0 + 1}, style);
+    }
+    default: { // daily move to annual volatility
+        static const std::vector<double> moves = {0.5, 1, 1.5, 2, 2.5, 3};
+        const double d = rng.pick(moves);
+        NumberStyle style;
+        style.grid = 1;
+        style.gap = 3;
+        style.step = 5;
+        style.suffix = "%";
+        return numeric(rng, cat,
+                       "A stock typically moves about " + n(d) + "% a day (one standard deviation). Roughly what is its annual volatility?",
+                       "Annual vol " + kAbout + " daily vol " + kTimes + " " + kRoot + "256 = " + n(d) + "% " + kTimes + " 16 = " + n(16 * d) + "%.",
+                       16 * d, {d * 252, d * 12, d * std::sqrt(52.0), d * 100, d * 4}, style);
+    }
+    }
+}
+
+OptionsQuestion deltaMore(Random& rng, int variant)
+{
+    const auto cat = OptionsCategory::Delta;
+    switch (variant) {
+    case 5: { // gamma moves delta
+        const int deltaTwentieths = rng.uniformInt(4, 12);  // 0.20 .. 0.60
+        const int gammaHundredths = rng.uniformInt(1, 10);  // 0.01 .. 0.10
+        int move = rng.uniformInt(1, 5);
+        // Keep the new delta below 0.95 (in whole hundredths, so no rounding decides it).
+        while (move > 1 && deltaTwentieths * 5 + gammaHundredths * move > 95)
+            --move;
+        const double d = deltaTwentieths * 0.05, g = gammaHundredths * 0.01;
+        const double next = d + g * move;
+        NumberStyle style;
+        style.step = 0.01;
+        return numeric(rng, cat,
+                       "A call has delta " + n(d) + " and gamma " + n(g) + ". The stock rises " + i2s(move)
+                           + ". Roughly what is its delta now?",
+                       "Gamma is how much delta changes per 1 the stock moves: " + n(d) + " + " + n(g) + " " + kTimes + " " + i2s(move)
+                           + " = " + n(next) + ".",
+                       next, {d + g, d - g * move, d * move, g * move}, style);
+    }
+    case 6: { // delta P&L
+        const int count = 10 * rng.uniformInt(1, 10);
+        const double d = 0.1 * rng.uniformInt(2, 8);
+        const double move = half(rng, 0.5, 3);
+        const double pnl = count * d * move;
+        NumberStyle style;
+        style.step = 1;
+        return numeric(rng, cat,
+                       "You are long " + i2s(count) + " calls, each on one share, with delta " + n(d) + ". The stock rises " + n(move)
+                           + ". Roughly how much do you make?",
+                       "Delta is the shares-equivalent: " + i2s(count) + " " + kTimes + " " + n(d) + " = " + n(count * d) + " shares, "
+                           + kTimes + " " + n(move) + " = " + n(pnl) + ".",
+                       pnl, {count * move, count * d, d * move, count * (1 - d) * move}, style);
+    }
+    case 7: { // straddle delta
+        const double d = 0.05 * rng.uniformInt(6, 14);
+        NumberStyle style;
+        style.allowNegative = true;
+        style.step = 0.05;
+        return numeric(rng, cat,
+                       "The call in a straddle has delta " + n(d) + ". What is the delta of the straddle (the call plus the put)?",
+                       "The put's delta is " + n(d) + " " + kMinus + " 1 = " + n(d - 1) + "; together " + n(d) + " + (" + n(d - 1) + ") = 2 "
+                           + kTimes + " " + n(d) + " " + kMinus + " 1 = " + n(2 * d - 1) + ".",
+                       2 * d - 1, {1.0, 0.0, 2 * d, 1 - 2 * d, d - 1, d}, style);
+    }
+    default: { // rebalancing a hedge
+        const int count = 10 * rng.uniformInt(2, 10);
+        const int before = rng.uniformInt(4, 14);
+        int step = rng.uniformInt(-4, 3);
+        if (step >= 0)
+            ++step; // -4..-1 or 1..4
+        const double d1 = 0.05 * before, d2 = 0.05 * (before + step);
+        const double trade = count * (d2 - d1);
+        NumberStyle style;
+        style.allowNegative = true;
+        style.step = 1;
+        return numeric(rng, cat,
+                       "You are long " + i2s(count) + " calls (one share each) and short shares to stay delta neutral. Delta moves from "
+                           + n(d1) + " to " + n(d2) + ". How many more shares do you sell? (A negative answer means buy back.)",
+                       "The hedge is " + i2s(count) + " " + kTimes + " delta shares short: " + n(count * d1) + " before, " + n(count * d2)
+                           + " now, so sell " + n(trade) + ".",
+                       trade, {count * d2, count * d1, -trade, count * (d1 + d2)}, style);
+    }
+    }
+}
+
+OptionsQuestion greeksMore(Random& rng, int variant)
+{
+    const auto cat = OptionsCategory::GreeksBounds;
+    switch (variant) {
+    case 2: { // definitions
+        static const char* const greeks[] = {"Delta", "Gamma", "Theta", "Vega", "Rho"};
+        static const char* const meaning[] = {
+            "how much an option's price moves for a 1 move in the stock", "how fast an option's delta changes as the stock moves",
+            "how much value an option loses as a day passes", "how much an option's price moves for a 1-point change in implied volatility",
+            "how much an option's price moves when interest rates change"};
+        const int which = rng.uniformInt(0, 4);
+        std::vector<std::string> wrong = {"Lambda"};
+        for (int i = 0; i < 5; ++i)
+            if (i != which)
+                wrong.push_back(greeks[i]);
+        return textChoices(rng, cat, std::string("Which Greek measures ") + meaning[which] + "?",
+                           std::string(greeks[which]) + " is " + meaning[which] + ".", greeks[which], wrong);
+    }
+    case 3: { // vega
+        const double vega = 0.05 * rng.uniformInt(2, 10);
+        const int points = rng.uniformInt(2, 5);
+        NumberStyle style;
+        style.step = 0.05;
+        return numeric(rng, cat,
+                       "An option has vega " + n(vega) + " (per volatility point). Implied volatility rises " + i2s(points)
+                           + " points. Roughly how much does its price rise?",
+                       "Vega is the change per point: " + n(vega) + " " + kTimes + " " + i2s(points) + " = " + n(vega * points) + ".",
+                       vega * points, {vega, static_cast<double>(points), vega / points, vega * points * 2}, style);
+    }
+    case 4: { // theta
+        const double theta = 0.01 * rng.uniformInt(2, 15);
+        const int days = rng.uniformInt(3, 10);
+        NumberStyle style;
+        style.step = 0.05;
+        return numeric(rng, cat,
+                       "An option has theta " + kMinus + n(theta) + " a day. Roughly how much value does it lose over " + i2s(days)
+                           + " days, if nothing else changes?",
+                       "Theta is the loss per day: " + n(theta) + " " + kTimes + " " + i2s(days) + " = " + n(theta * days) + ".",
+                       theta * days, {theta, theta * days * 2, theta * std::sqrt(static_cast<double>(days)), theta * (days - 1) + 1}, style);
+    }
+    default: { // bounds
+        const int strike = 5 * rng.uniformInt(8, 30);
+        NumberStyle style;
+        style.step = 5;
+        if (rng.chance(0.5)) {
+            const int spot = strike + 5 * rng.uniformInt(-4, 4);
+            return numeric(rng, cat,
+                           "The stock is at " + i2s(spot) + ". What is the most the " + i2s(strike) + " put could ever be worth?",
+                           "A put pays K " + kMinus + " S at most, and S can't go below 0: it is never worth more than its strike, "
+                               + i2s(strike) + ".",
+                           strike, {static_cast<double>(spot), static_cast<double>(std::abs(strike - spot)), static_cast<double>(strike + spot),
+                                    strike / 2.0}, style);
+        }
+        const int spot = strike + 5 * rng.uniformInt(1, 4);
+        return numeric(rng, cat,
+                       "No interest. The stock is at " + i2s(spot) + ". What is the least the " + i2s(strike) + " call can be worth?",
+                       "Never less than its intrinsic value: you could exercise it at once. " + maxText(spot, strike) + " = "
+                           + i2s(spot - strike) + ".",
+                       spot - strike, {0.0, static_cast<double>(spot), static_cast<double>(strike), static_cast<double>(spot + strike)}, style);
+    }
+    }
 }
 
 } // namespace
@@ -707,19 +1198,42 @@ std::string formatOptionsNumber(double value)
     return text;
 }
 
-OptionsQuestion generateOptionsQuestion(Random& rng, OptionsCategory category)
+int optionsVariantCount(OptionsCategory category)
 {
     switch (category) {
-    case OptionsCategory::Payoff: return payoff(rng);
-    case OptionsCategory::IntrinsicValue: return intrinsicValue(rng);
-    case OptionsCategory::PutCallParity: return putCallParity(rng);
-    case OptionsCategory::Spreads: return spreads(rng);
-    case OptionsCategory::Straddles: return straddles(rng);
-    case OptionsCategory::StraddleRule: return straddleRule(rng);
-    case OptionsCategory::Delta: return delta(rng);
-    case OptionsCategory::GreeksBounds: return greeksBounds(rng);
+    case OptionsCategory::Payoff: return 8;
+    case OptionsCategory::IntrinsicValue: return 6;
+    case OptionsCategory::PutCallParity: return 7;
+    case OptionsCategory::Spreads: return 19;
+    case OptionsCategory::Straddles: return 9;
+    case OptionsCategory::StraddleRule: return 5;
+    case OptionsCategory::Delta: return 9;
+    case OptionsCategory::GreeksBounds: return 6;
     }
-    return payoff(rng);
+    return 1;
+}
+
+OptionsQuestion generateOptionsQuestion(Random& rng, OptionsCategory category)
+{
+    const int variant = rng.uniformInt(0, optionsVariantCount(category) - 1);
+    return generateOptionsQuestion(rng, category, variant);
+}
+
+OptionsQuestion generateOptionsQuestion(Random& rng, OptionsCategory category, int variant)
+{
+    OptionsQuestion q;
+    switch (category) {
+    case OptionsCategory::Payoff: q = payoff(rng, variant); break;
+    case OptionsCategory::IntrinsicValue: q = intrinsicValue(rng, variant); break;
+    case OptionsCategory::PutCallParity: q = putCallParity(rng, variant); break;
+    case OptionsCategory::Spreads: q = spreads(rng, variant); break;
+    case OptionsCategory::Straddles: q = straddles(rng, variant); break;
+    case OptionsCategory::StraddleRule: q = straddleRule(rng, variant); break;
+    case OptionsCategory::Delta: q = delta(rng, variant); break;
+    case OptionsCategory::GreeksBounds: q = greeksBounds(rng, variant); break;
+    }
+    q.variant = variant;
+    return q;
 }
 
 std::vector<OptionsQuestion> generateOptionsPaper(Random& rng, int count)
@@ -734,6 +1248,8 @@ std::vector<OptionsQuestion> generateOptionsPaper(Random& rng, int count)
         {OptionsCategory::StraddleRule, OptionsCategory::Delta, OptionsCategory::GreeksBounds},
     };
     std::vector<OptionsQuestion> paper;
+    std::set<std::pair<int, int>> templates;
+    std::set<std::string> texts;
     for (std::size_t t = 0; t < tiers.size(); ++t) {
         std::vector<OptionsCategory> cats = tiers[t];
         rng.shuffle(cats.begin(), cats.end()); // which categories get the odd extra question
@@ -742,9 +1258,14 @@ std::vector<OptionsQuestion> generateOptionsPaper(Random& rng, int count)
             plan.push_back(cats[static_cast<std::size_t>(i) % cats.size()]);
         rng.shuffle(plan.begin(), plan.end());
         for (OptionsCategory c : plan) {
+            // A template not used yet in this paper, and a text not seen.
             OptionsQuestion q = generateOptionsQuestion(rng, c);
-            for (int tries = 0; tries < 20 && !paper.empty() && q.text == paper.back().text; ++tries)
+            for (int tries = 0; tries < 20
+                                && (templates.count({static_cast<int>(c), q.variant}) > 0 || texts.count(q.text) > 0);
+                 ++tries)
                 q = generateOptionsQuestion(rng, c);
+            templates.insert({static_cast<int>(c), q.variant});
+            texts.insert(q.text);
             paper.push_back(std::move(q));
         }
     }
