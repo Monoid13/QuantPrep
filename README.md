@@ -1,4 +1,4 @@
-# Toilet Trading
+# QuantPrep
 
 A C++ / Qt Quick mobile app for preparing for quant trading interviews and online assessments.
 It runs on Android and iOS, and on desktop for development.
@@ -37,6 +37,13 @@ Results show every quote against the fair value at the time.
 jumps the ETF's quote lags, so it can be bought below (or sold above) the stocks it holds. Trade both sides, keep
 your delta (exposure to each stock) flat, and everything is closed out at the market at the end. An optional aid
 shows the basket price.
+
+**Options Basics.** 20 multiple-choice options questions in 10 minutes, the kind asked in trading interviews.
+They get harder in three steps: payoffs and intrinsic value; put-call parity, spreads, straddles and strangles; then
+the straddle rule of thumb (0.8 × σ × S × √T), delta hedging and the signs of the Greeks, plus spotting prices that
+allow an arbitrage. The wrong answers come from common mistakes, such as forgetting the premium or flipping a sign.
+After a wrong answer the right one shows in green for a moment, and the results go through every mistake with the
+working.
 
 **Memory.** Remember squares lit on a 7 × 7 grid, or digits flashed one at a time. Each success makes the next round
 longer; three mistakes end the game.
@@ -102,11 +109,11 @@ The layout adapts to the device:
 ```
 poker/           Hold'em engine: table, hand evaluator, equity, bots, coach, drills, course (no Qt dependency)
 core/            Portable C++17 logic (no Qt dependency)
-  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights
+  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options
 tests/           Unit tests for the engines (CTest)
 app/
   src/           Qt controllers exposed to QML (ZetamacGame, QuestionBank, StatsStore, DeviceInsets,
-                 PokerData, PokerGame, PokerDrill)
+                 PokerData, PokerGame, PokerDrill, OptionsGame)
   qml/           User interface
   data/questions.json  Bundled question bank
 ```

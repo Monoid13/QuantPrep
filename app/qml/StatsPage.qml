@@ -182,6 +182,10 @@ Page {
             formatAverage: (v) => (Math.round(v) < 0 ? "−$" : "$") + Math.abs(Math.round(v))
         }
         ScoreSection {
+            title: "Options basics"
+            entries: [{ key: "options", name: "", color: Theme.warning }]
+        }
+        ScoreSection {
             title: "Balloon Risk"
             entries: [{ key: "balloons-hidden", name: "", color: Theme.accent }]
         }
