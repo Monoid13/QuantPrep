@@ -2268,6 +2268,52 @@ void testBookVariants()
     check(distinctTemplates, "no order book template twice in a paper");
 }
 
+// A VWAP that lands exactly between two 3-decimal labels (196.4275) shows one rounding as the answer; the other
+// rounding must never be a wrong choice, or two choices would be right.
+void testBookHalfwayChoices()
+{
+    qp::Random rng(4242);
+    const auto value = [](std::string s) {
+        std::string t;
+        for (char c : s)
+            if ((c >= '0' && c <= '9') || c == '.')
+                t += c;
+        return std::stod(t);
+    };
+    int halfway = 0;
+    bool ok = true;
+    for (int i = 0; i < 6000; ++i) {
+        const bool tape = i % 2 == 1;
+        const auto q = tape ? qp::generateBookQuestion(rng, qp::BookCategory::Tape, i % 4 == 1 ? 0 : 4)
+                            : qp::generateBookQuestion(rng, qp::BookCategory::Sweep, 0);
+        double exact = 0.0; // dollars
+        if (!tape) {
+            const std::size_t from = q.text.find("for ") + 4;
+            const int qty = static_cast<int>(value(q.text.substr(from, q.text.find(" lots") - from)));
+            const auto side = q.text.find("BUY") != std::string::npos ? qp::Side::Buy : qp::Side::Sell;
+            exact = qp::sweep(q.book, side, qty).vwap / 100.0;
+        } else if (i % 4 == 1) {
+            exact = qp::tapeVwap(q.tape) / 100.0;
+        } else {
+            std::vector<qp::TapePrint> buys;
+            for (const auto& t : q.tape)
+                if (t.buyerInitiated)
+                    buys.push_back(t);
+            exact = qp::tapeVwap(buys) / 100.0;
+        }
+        const double scaled = exact * 1000.0;
+        if (std::fabs(scaled - std::floor(scaled) - 0.5) < 1e-6)
+            ++halfway;
+        for (std::size_t k = 0; k < q.choices.size(); ++k)
+            if (static_cast<int>(k) != q.correct && std::fabs(value(q.choices[k]) - exact) < 0.0005 + 1e-7)
+                ok = false;
+        if (std::fabs(value(q.answer) - exact) > 0.0005 + 1e-7)
+            ok = false;
+    }
+    check(halfway > 0, "order book: some VWAPs land halfway between two labels");
+    check(ok, "order book: no wrong choice is the other rounding of a halfway VWAP");
+}
+
 void testFermiKinds()
 {
     qp::Random rng(3030);
@@ -2391,6 +2437,7 @@ int main()
     testMultitask();
     testOrderBook();
     testBookVariants();
+    testBookHalfwayChoices();
     testFermi();
     testFermiKinds();
     testRandom();
