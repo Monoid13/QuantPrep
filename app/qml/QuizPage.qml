@@ -86,7 +86,7 @@ Page {
                 description: page.probability
                       ? "12 probability and expected-value questions in 8 minutes. Half are Exact: the answer "
                         + "is clean, so give it to one decimal place. Half are Estimates: a sensible "
-                        + "estimate is enough, within 20% (at least 5 points) for full marks. Full marks score 2, "
+                        + "estimate is enough: within 20% (at least 5 points), or 10% for a value, for full marks. Full marks score 2, "
                         + "nearly right scores 1."
                       : "20 number sequences in 10 minutes. Find the next term. Rules range from second "
                         + "differences to interleaved sequences, recurrences, alternating operations, geometric, primes, digit sums and Collatz."
