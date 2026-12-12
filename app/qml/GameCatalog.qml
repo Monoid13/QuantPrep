@@ -45,7 +45,7 @@ QtObject {
         { key: "market", name: "Market Making", glyph: "⇅", tint: Theme.accent, section: "TRADING",
           tag: "INTERVIEW", page: "MarketPage", keywords: "bid ask spread dice cards quote",
           statsKeys: ["market"],
-          subtitle: "Quote a bid and ask on a hidden sum of dice or cards as it is revealed. "
+          subtitle: "Quote a bid and ask on a hidden sum of dice, cards, coins or numbered balls as it is revealed. "
                     + "A sharp trader picks you off; customers pay your spread." },
         { key: "fermi", name: "Fermi Markets", glyph: "10ⁿ", tint: Theme.blue, section: "TRADING",
           tag: "ESTIMATE", page: "FermiPage", keywords: "estimate range order of magnitude",

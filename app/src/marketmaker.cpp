@@ -10,14 +10,15 @@ MarketMaker::MarketMaker(QObject* parent)
 QStringList MarketMaker::revealed() const
 {
     QStringList list;
-    for (int v : game_.revealed())
-        list << QString::fromStdString(game_.itemName(v));
+    for (int i = 0; i < game_.round(); ++i)
+        list << QString::fromStdString(game_.itemLabel(i));
     return list;
 }
 
 QVariantList MarketMaker::history() const
 {
     QVariantList list;
+    int index = 0;
     for (const qp::MarketRound& r : game_.history()) {
         QVariantList trades;
         int net = 0;
@@ -33,7 +34,7 @@ QVariantList MarketMaker::history() const
             {QStringLiteral("bid"), r.bid},
             {QStringLiteral("ask"), r.ask},
             {QStringLiteral("fair"), r.fair},
-            {QStringLiteral("revealed"), QString::fromStdString(game_.itemName(r.revealed))},
+            {QStringLiteral("revealed"), QString::fromStdString(game_.itemLabel(index++))},
             {QStringLiteral("trades"), trades},
             {QStringLiteral("net"), net},
         };
