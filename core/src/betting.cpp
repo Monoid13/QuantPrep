@@ -20,10 +20,37 @@ enum Kind {
     SixInRolls,     // at least one six in a rolls
     TwoRedCards,    // two cards, both red
     MaxOfTwoDice,   // larger die at least a
-    TwoDiceDiffer,
+    TwoDiceDouble,  // a double
     HeadInFlips,    // at least one head in a flips
     TwoCardsSuit,   // two cards, same suit
+    CardSet,        // a = 13-bit rank mask (bit 0 = 2 ... bit 12 = ace), b = suit mask (bit 0 hearts, 1 diamonds,
+                    // 2 clubs, 3 spades); bit 4 of b: win on the rank OR the suit, otherwise both
+    Urn3,           // a = red + green (winning), b = blue
+    CoinsMatch,     // two coins land the same way
+    ThreeDiceSum,   // three dice add up to at least a
+    TwoDiceProduct, // two dice multiply to at least a
+    PointBeforeSeven, // two dice: a total of a before a 7
+    UrnTwoRed,      // a red, b blue: two drawn without replacement, both red
+    ExactHeads,     // exactly a heads in b tosses
+    AceInCards,     // at least one ace in a cards
 };
+
+constexpr int kTierOneWordings = 8;
+
+double chooseInt(int n, int k)
+{
+    double r = 1.0;
+    for (int i = 1; i <= k; ++i)
+        r = r * (n - k + i) / i;
+    return r;
+}
+
+bool inCardSet(int card, int rankMask, int suitMask)
+{
+    const bool rank = (rankMask >> (card % 13)) & 1;
+    const bool suit = (suitMask >> (card / 13)) & 1;
+    return (suitMask & 16) ? rank || suit : rank && suit;
+}
 
 const std::string kDeck = "Draw a card from a shuffled 52-card deck. ";
 const std::string kTimes = "\xC3\x97"; // ×
@@ -58,16 +85,28 @@ BetOffer randomEvent(Random& rng, int tier)
 {
     if (tier <= 1) {
         const int pct = rng.uniformInt(20, 80);
-        const int wording = rng.uniformInt(0, 2);
-        const std::string n = std::to_string(pct) + "%";
-        const std::string text = wording == 0 ? "A biased coin lands heads " + n + " of the time. You win if it lands heads."
-                               : wording == 1 ? "A spinner lands on green " + n + " of the time. You win on green."
-                                              : "A basketball player makes " + n + " of her free throws. You win if she "
-                                                "makes the next one.";
-        return event(StatedChance, pct, wording, text, pct / 100.0, "The chance is given: " + n + ".", 1);
+        const int wording = rng.uniformInt(0, kTierOneWordings - 1);
+        // Sometimes "7 in 10" or "13 in 20" instead of a percentage.
+        const bool counted = pct % 5 == 0 && rng.chance(0.4);
+        const std::string n = !counted ? std::to_string(pct) + "%"
+                              : pct % 10 == 0 ? std::to_string(pct / 10) + " in 10"
+                                              : std::to_string(pct / 5) + " in 20";
+        std::string text;
+        switch (wording) {
+        case 0: text = "A biased coin lands heads " + n + " of the time. You win if it lands heads."; break;
+        case 1: text = "A spinner lands on green " + n + " of the time. You win on green."; break;
+        case 2: text = "A basketball player makes " + n + " of her free throws. You win if she makes the next one."; break;
+        case 3: text = "The forecast puts the chance of rain tomorrow at " + n + ". You win if it rains."; break;
+        case 4: text = "Your model says the stock beats its earnings estimate " + n + " of the time. You win if it beats."; break;
+        case 5: text = "A penalty taker scores " + n + " of his penalties. You win if he scores the next one."; break;
+        case 6: text = "A horse wins " + n + " of races like this one. You win if it wins."; break;
+        default: text = "A weighted die lands on 6 " + n + " of the time. You win on a 6."; break;
+        }
+        return event(StatedChance, pct, wording, text, pct / 100.0,
+                     "The chance is given: " + n + (counted ? " = " + std::to_string(pct) + "%." : "."), 1);
     }
     if (tier == 2) {
-        switch (rng.uniformInt(0, 5)) {
+        switch (rng.uniformInt(0, 9)) {
         case 0: {
             const int face = rng.uniformInt(2, 6);
             const int ways = 7 - face;
@@ -85,6 +124,53 @@ BetOffer randomEvent(Random& rng, int tier)
                          "5 ranks in each of 4 suits: " + fraction(20, 52) + ".", 2);
         case 4:
             return event(CardRed, 0, 0, kDeck + "You win on a red card.", 0.5, "Half the deck is red: 26/52 = 50.0%.", 2);
+        case 6: { // a set of cards
+            struct Set {
+                int ranks, suits;
+                const char* what;
+                const char* why;
+            };
+            static const std::vector<Set> sets = {
+                {1 << 12, 8 | 16, "a spade or an ace", "13 spades plus the 3 other aces"},
+                {(1 << 9) | (1 << 10) | (1 << 11), 4 | 8, "a black jack, queen or king", "3 face cards in each of the 2 black suits"},
+                {0x3F, 15, "a 2, 3, 4, 5, 6 or 7", "6 ranks in each of 4 suits"},
+                {(1 << 12) | (1 << 11), 15, "an ace or a king", "4 aces and 4 kings"},
+                {0x1FFF, 2 | 4 | 8, "anything but a heart", "the 39 cards that are not hearts"},
+            };
+            const Set& set = rng.pick(sets);
+            int ways = 0;
+            for (int card = 0; card < 52; ++card)
+                ways += inCardSet(card, set.ranks, set.suits) ? 1 : 0;
+            return event(CardSet, set.ranks, set.suits, kDeck + "You win on " + set.what + ".", ways / 52.0,
+                         std::string(set.why) + ": " + fraction(ways, 52) + ".", 2);
+        }
+        case 7: { // a bigger die
+            static const std::vector<int> sizes = {8, 10, 12};
+            const int sides = rng.pick(sizes);
+            const int face = rng.uniformInt(2, sides);
+            const int ways = sides - face + 1;
+            return event(DieAtLeast, face, sides,
+                         "Roll a fair " + std::to_string(sides) + "-sided die. You win on " + (face == sides ? "a " + std::to_string(sides) + "."
+                                                                                                             : "a " + std::to_string(face) + " or higher."),
+                         static_cast<double>(ways) / sides,
+                         std::to_string(ways) + " of the " + std::to_string(sides) + " faces win: " + fraction(ways, sides) + ".", 2);
+        }
+        case 8: { // three colours
+            const int red = rng.uniformInt(1, 6);
+            const int green = rng.uniformInt(1, 6);
+            const int blue = rng.uniformInt(1, 8);
+            const int total = red + green + blue;
+            return event(Urn3, red + green, blue,
+                         "An urn holds " + std::to_string(red) + " red, " + std::to_string(green) + " green and " + std::to_string(blue)
+                             + " blue balls. Draw one at random; you win on red or green.",
+                         static_cast<double>(red + green) / total,
+                         std::to_string(red) + " + " + std::to_string(green) + " of the " + std::to_string(total) + " balls win: "
+                             + fraction(red + green, total) + ".",
+                         2);
+        }
+        case 9:
+            return event(CoinsMatch, 0, 0, "Toss two fair coins. You win if they land the same way.", 0.5,
+                         "Whatever the first coin shows, the second matches half the time: 50.0%.", 2);
         default: {
             const int red = rng.uniformInt(1, 9);
             const int blue = rng.uniformInt(1, 9);
@@ -98,7 +184,7 @@ BetOffer randomEvent(Random& rng, int tier)
         }
         }
     }
-    switch (rng.uniformInt(0, 6)) {
+    switch (rng.uniformInt(0, 12)) {
     case 0: {
         const int total = rng.uniformInt(6, 11);
         int ways = 0;
@@ -134,9 +220,9 @@ BetOffer randomEvent(Random& rng, int tier)
                          + " of 36 pairs. So you win with " + fraction(36 - below * below, 36) + ".",
                      3);
     }
-    case 4:
-        return event(TwoDiceDiffer, 0, 0, "Roll two dice. You win if they show different numbers.", 30 / 36.0,
-                     "Whatever the first die shows, the second differs 5 times in 6: " + fraction(30, 36) + ".", 3);
+    case 4: // (different numbers, 30/36, never fitted a payout)
+        return event(TwoDiceDouble, 0, 0, "Roll two dice. You win if they show the same number.", 6 / 36.0,
+                     "Whatever the first die shows, the second matches it 1 time in 6: " + fraction(6, 36) + ".", 3);
     case 5: {
         const int flips = rng.uniformInt(2, 4);
         const int none = 1 << flips;
@@ -147,9 +233,75 @@ BetOffer randomEvent(Random& rng, int tier)
                          + fraction(none - 1, none) + ".",
                      3);
     }
-    default:
+    case 6:
         return event(TwoCardsSuit, 0, 0, "Draw two cards from a shuffled deck. You win if they are the same suit.", 12 / 51.0,
                      "Whatever the first card is, 12 of the other 51 cards share its suit: " + fraction(12, 51) + ".", 3);
+    case 7: {
+        const int total = rng.uniformInt(9, 14);
+        int ways = 0;
+        for (int x = 1; x <= 6; ++x)
+            for (int y = 1; y <= 6; ++y)
+                for (int z = 1; z <= 6; ++z)
+                    ways += x + y + z >= total ? 1 : 0;
+        return event(ThreeDiceSum, total, 0, "Roll three dice. You win if they add up to " + std::to_string(total) + " or more.", ways / 216.0,
+                     "Count the 216 ordered triples: " + std::to_string(ways) + " add up to " + std::to_string(total) + " or more, so "
+                         + fraction(ways, 216) + ".",
+                     3);
+    }
+    case 8: {
+        const int target = rng.uniformInt(6, 20);
+        int ways = 0;
+        for (int x = 1; x <= 6; ++x)
+            for (int y = 1; y <= 6; ++y)
+                ways += x * y >= target ? 1 : 0;
+        return event(TwoDiceProduct, target, 0, "Roll two dice. You win if they multiply to " + std::to_string(target) + " or more.", ways / 36.0,
+                     std::to_string(ways) + " of the 36 ordered pairs multiply to " + std::to_string(target) + " or more: " + fraction(ways, 36) + ".",
+                     3);
+    }
+    case 9: {
+        static const std::vector<int> points = {4, 5, 6, 8, 9, 10};
+        const int point = rng.pick(points);
+        const int ways = 6 - std::abs(point - 7);
+        return event(PointBeforeSeven, point, 0,
+                     "Roll two dice again and again until the total is " + std::to_string(point) + " or 7. You win if "
+                         + std::to_string(point) + " comes first.",
+                     static_cast<double>(ways) / (ways + 6),
+                     "Only the rolls that end it matter: " + std::to_string(ways) + " ways to make " + std::to_string(point)
+                         + " against 6 ways to make 7, so " + fraction(ways, ways + 6) + ".",
+                     3);
+    }
+    case 10: {
+        const int red = rng.uniformInt(2, 8);
+        const int blue = rng.uniformInt(2, 8);
+        const int n = red + blue;
+        return event(UrnTwoRed, red, blue,
+                     "An urn holds " + std::to_string(red) + " red and " + std::to_string(blue)
+                         + " blue balls. Draw two without replacement; you win if both are red.",
+                     static_cast<double>(red * (red - 1)) / (n * (n - 1)),
+                     std::to_string(red) + "/" + std::to_string(n) + " " + kTimes + " " + std::to_string(red - 1) + "/" + std::to_string(n - 1)
+                         + " = " + fraction(red * (red - 1), n * (n - 1)) + ".",
+                     3);
+    }
+    case 11: {
+        const int tosses = rng.uniformInt(3, 6);
+        const int heads = rng.uniformInt(1, tosses - 1);
+        const int ways = static_cast<int>(std::lround(chooseInt(tosses, heads)));
+        return event(ExactHeads, heads, tosses,
+                     "Toss a fair coin " + std::to_string(tosses) + " times. You win on exactly " + std::to_string(heads) + " heads.",
+                     static_cast<double>(ways) / (1 << tosses),
+                     "C(" + std::to_string(tosses) + "," + std::to_string(heads) + ") = " + std::to_string(ways) + " of the "
+                         + std::to_string(1 << tosses) + " sequences: " + fraction(ways, 1 << tosses) + ".",
+                     3);
+    }
+    default: {
+        const int cards = rng.uniformInt(2, 4);
+        const double none = chooseInt(48, cards) / chooseInt(52, cards);
+        return event(AceInCards, cards, 0,
+                     "Draw " + std::to_string(cards) + " cards from a shuffled deck. You win if at least one is an ace.", 1 - none,
+                     "No ace has chance C(48," + std::to_string(cards) + ")/C(52," + std::to_string(cards) + ") = " + percent(none)
+                         + ", so at least one is " + percent(1 - none) + ".",
+                     3);
+    }
     }
 }
 
@@ -173,6 +325,16 @@ int die(Random& rng)
 }
 
 } // namespace
+
+int betEventKindCount()
+{
+    return AceInCards + 1;
+}
+
+int betTierOneWordings()
+{
+    return kTierOneWordings;
+}
 
 const std::vector<double>& betPayouts()
 {
@@ -244,7 +406,7 @@ bool drawBetOutcome(const BetOffer& offer, Random& rng)
 {
     switch (offer.kind) {
     case StatedChance: return rng.chance(offer.a / 100.0);
-    case DieAtLeast: return die(rng) >= offer.a;
+    case DieAtLeast: return rng.uniformInt(1, offer.b > 0 ? offer.b : 6) >= offer.a;
     case CardHeart: return drawCard(rng) / 13 == 0;
     case CardFace: { const int rank = drawCard(rng) % 13; return rank >= 9 && rank <= 11; }
     case CardTenOrHigher: return drawCard(rng) % 13 >= 8;
@@ -267,12 +429,65 @@ bool drawBetOutcome(const BetOffer& offer, Random& rng)
         return first / 13 == second / 13;
     }
     case MaxOfTwoDice: return std::max(die(rng), die(rng)) >= offer.a;
-    case TwoDiceDiffer: return die(rng) != die(rng);
+    case TwoDiceDouble: {
+        const int x = die(rng);
+        return die(rng) == x;
+    }
     case HeadInFlips:
         for (int i = 0; i < offer.a; ++i)
             if (rng.chance(0.5))
                 return true;
         return false;
+    case CardSet: return inCardSet(drawCard(rng), offer.a, offer.b);
+    case Urn3: return rng.uniformInt(1, offer.a + offer.b) <= offer.a;
+    case CoinsMatch: {
+        const bool first = rng.chance(0.5);
+        return rng.chance(0.5) == first;
+    }
+    case ThreeDiceSum: {
+        int sum = 0;
+        for (int i = 0; i < 3; ++i)
+            sum += die(rng);
+        return sum >= offer.a;
+    }
+    case TwoDiceProduct: {
+        const int x = die(rng);
+        return x * die(rng) >= offer.a;
+    }
+    case PointBeforeSeven:
+        for (;;) {
+            const int x = die(rng);
+            const int total = x + die(rng);
+            if (total == offer.a)
+                return true;
+            if (total == 7)
+                return false;
+        }
+    case UrnTwoRed: {
+        const int n = offer.a + offer.b;
+        const bool first = rng.uniformInt(1, n) <= offer.a;
+        if (!first)
+            return false;
+        return rng.uniformInt(1, n - 1) <= offer.a - 1;
+    }
+    case ExactHeads: {
+        int heads = 0;
+        for (int i = 0; i < offer.b; ++i)
+            heads += rng.chance(0.5) ? 1 : 0;
+        return heads == offer.a;
+    }
+    case AceInCards: {
+        std::vector<int> deck(52);
+        for (int i = 0; i < 52; ++i)
+            deck[static_cast<std::size_t>(i)] = i;
+        for (int i = 0; i < offer.a; ++i) {
+            const int at = rng.uniformInt(i, 51);
+            std::swap(deck[static_cast<std::size_t>(i)], deck[static_cast<std::size_t>(at)]);
+            if (deck[static_cast<std::size_t>(i)] % 13 == 12)
+                return true;
+        }
+        return false;
+    }
     default: return rng.chance(offer.p);
     }
 }
@@ -289,10 +504,17 @@ void BettingGame::start(Random& rng)
         const int tier = i < 6 ? 1 : i < 13 ? 2 : 3;
         const bool good = favourable[static_cast<std::size_t>(i)];
         BetOffer o = generateBetOffer(rng, tier, good);
-        // No offer twice in one game (the counting tier has few events, so repeats were common).
+        // No offer twice in one game, no stated-chance wording twice, and no other kind of event more than twice.
         const auto repeated = [&](const BetOffer& x) {
-            return std::any_of(offers_.begin(), offers_.end(),
-                               [&](const BetOffer& y) { return y.text == x.text && y.payout == x.payout; });
+            int sameKind = 0;
+            for (const BetOffer& y : offers_) {
+                if (y.text == x.text && y.payout == x.payout)
+                    return true;
+                if (x.kind == StatedChance && y.kind == StatedChance && x.b == y.b)
+                    return true;
+                sameKind += y.kind == x.kind ? 1 : 0;
+            }
+            return x.kind != StatedChance && sameKind >= 2;
         };
         for (int tries = 0; tries < 50 && repeated(o); ++tries)
             o = generateBetOffer(rng, tier, good);

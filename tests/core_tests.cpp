@@ -2309,6 +2309,52 @@ void testFermiKinds()
     check(facts && qp::fermiFacts().size() == 36, "the 36 facts stay at 2, 4, 7 and 9");
 }
 
+void testBettingKinds()
+{
+    qp::Random rng(7070);
+    std::set<int> kinds, wordings;
+    std::vector<int> simulated(static_cast<std::size_t>(qp::betEventKindCount()), 0);
+    bool simOk = true;
+    std::string bad;
+    for (int tier = 1; tier <= 3; ++tier)
+        for (int i = 0; i < 5000; ++i) {
+            const auto o = qp::generateBetOffer(rng, tier);
+            kinds.insert(o.kind);
+            if (o.kind == 0)
+                wordings.insert(o.b);
+            auto& n = simulated[static_cast<std::size_t>(o.kind)];
+            if (o.kind != 0 && n < 3) {
+                ++n;
+                int wins = 0;
+                const int trials = 20000;
+                for (int t = 0; t < trials; ++t)
+                    wins += qp::drawBetOutcome(o, rng) ? 1 : 0;
+                if (std::abs(static_cast<double>(wins) / trials - o.p) >= 0.015) {
+                    simOk = false;
+                    bad = o.text;
+                }
+            }
+        }
+    check(static_cast<int>(kinds.size()) == qp::betEventKindCount(), "every kind of bet comes up (so each fits some payout)");
+    check(static_cast<int>(wordings.size()) == qp::betTierOneWordings(), "every stated-chance wording comes up");
+    check(simOk, "every kind of bet wins as often as its chance says: " + bad);
+    bool rules = true;
+    for (int g = 0; g < 300; ++g) {
+        qp::BettingGame game;
+        qp::Random r(static_cast<std::uint64_t>(g) + 500);
+        game.start(r);
+        std::set<int> seenWordings;
+        std::vector<int> perKind(static_cast<std::size_t>(qp::betEventKindCount()), 0);
+        for (const auto& o : game.offers()) {
+            if (o.kind == 0)
+                rules = rules && seenWordings.insert(o.b).second;
+            else
+                rules = rules && ++perKind[static_cast<std::size_t>(o.kind)] <= 2;
+        }
+    }
+    check(rules, "per game: no stated-chance wording twice, no other event more than twice");
+}
+
 } // namespace
 
 int main()
@@ -2329,6 +2375,7 @@ int main()
     testOptions();
     testOptionsVariants();
     testBetting();
+    testBettingKinds();
     testMultitask();
     testOrderBook();
     testBookVariants();
