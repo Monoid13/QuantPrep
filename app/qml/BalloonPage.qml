@@ -8,9 +8,10 @@ Page {
     title: "Balloon Risk"
     background: Rectangle { color: Theme.background }
 
-    readonly property var balloonColors: ["#3DDC97", "#5AA9FF", "#FFC861", "#FF6B6B"]
+    readonly property var balloonColors: [Theme.accent, Theme.blue, Theme.warning, Theme.danger]
     readonly property string statsKey: "balloons-hidden"
     property bool newBest: false
+    readonly property bool inGame: game.running
 
     // After a pop or a bank the outcome stays on screen briefly and input is locked, so a fast
     // tap does not pump the next balloon by accident.
@@ -94,14 +95,16 @@ Page {
         currentIndex: game.running || (game.finished && page.cooling) ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "Ten balloons. Each starts at size 0 and every pump adds 1, but may pop it and lose it all. "
-                      + "Bank whenever you like to keep what it holds. The pop chances are secret: estimate "
-                      + "them from the pops you see, and score as much as you can."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "balloons"
+                statsKey: page.statsKey
+                description: "Ten balloons. Each starts at size 0 and every pump adds 1, but may pop it and lose it all. "
+                             + "Bank whenever you like to keep what it holds. The pop chances are secret: estimate "
+                             + "them from the pops you see, and score as much as you can."
             }
 
             SectionCard {
@@ -125,29 +128,6 @@ Page {
                         detail: ""
                     }
                 }
-            }
-
-            RowLayout {
-                spacing: 8
-                visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                StatTile {
-                    label: "Best"
-                    valueColor: Theme.accent
-                    value: StatsStore.revision >= 0 ? StatsStore.best(page.statsKey).toFixed(0) : ""
-                }
-                StatTile {
-                    label: "Avg (last 10)"
-                    value: StatsStore.revision >= 0 ? StatsStore.average(page.statsKey, 10).toFixed(1) : ""
-                }
-                StatTile {
-                    label: "Played"
-                    value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -295,6 +275,7 @@ Page {
                         implicitHeight: 64
                         text: "Pump"
                         font.pixelSize: 20
+                        focusPolicy: Qt.NoFocus
                         enabled: game.running && !page.cooling
                         onClicked: page.pump()
                     }
@@ -304,6 +285,7 @@ Page {
                         text: game.pumps > 0 ? "Bank " + game.pot : "Bank"
                         font.pixelSize: 20
                         fill: Theme.blue
+                        focusPolicy: Qt.NoFocus
                         enabled: game.running && !page.cooling && game.pumps > 0
                         onClicked: page.bank()
                     }
@@ -312,13 +294,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: "Score"
                 value: game.score
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, StatsStore.best(page.statsKey).toFixed(0))
+                caption: StatsStore.revision >= 0 ? "Best " + StatsStore.best(page.statsKey).toFixed(0) : ""
             }
 
             RowLayout {
@@ -428,16 +414,6 @@ Page {
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.accent }] : []
                 }
             }
-
-            AccentButton {
-                text: "Play again"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: game.reset()
-            }
         }
     }
 
@@ -524,7 +500,7 @@ Page {
                 anchors.verticalCenterOffset: -body.height * 0.04
                 text: b.pot
                 visible: body.width > 44
-                color: "#10141C"
+                color: Theme.highlightInk
                 font.pixelSize: Math.max(16, body.width * 0.28)
                 font.bold: true
             }

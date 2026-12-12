@@ -21,6 +21,8 @@ Page {
     // After each quote the truth stays on screen until Next.
     property bool revealing: false
     property real clockLeft: game.shotSeconds
+    // On the last reveal the game is already recorded, so leaving then is not quitting.
+    readonly property bool inGame: (game.running || revealing) && !game.finished
 
     readonly property var bidValue: game.parse(bidText)
     readonly property var askValue: game.parse(askText)
@@ -261,14 +263,27 @@ Page {
         currentIndex: game.running || (game.finished && page.revealing) ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "\"Make me a market on the distance to the Moon.\" Ten unknown quantities, from 2³⁷ to facts "
-                      + "about the world. For each, quote a bid (your low) and an ask (your high): a range you are 80% "
-                      + "sure holds the truth. Then the truth is revealed."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "fermi"
+                statsKey: page.statsKey
+                formatAverage: v => v.toFixed(0)
+                description: "\"Make me a market on the distance to the Moon.\" Ten unknown quantities, from 2³⁷ to facts "
+                             + "about the world. For each, quote a bid (your low) and an ask (your high): a range you are 80% "
+                             + "sure holds the truth. Then the truth is revealed."
+            }
+
+            SectionCard {
+                title: "Options"
+                Switch {
+                    Layout.fillWidth: true
+                    text: "60-second clock per question"
+                    checked: game.shotClock
+                    onToggled: game.shotClock = checked
+                }
             }
 
             SectionCard {
@@ -321,35 +336,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-                Switch {
-                    Layout.fillWidth: true
-                    text: "60-second clock per question"
-                    checked: game.shotClock
-                    onToggled: game.shotClock = checked
-                }
-            }
-
-            RowLayout {
-                spacing: 8
-                visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                StatTile {
-                    label: "Best"
-                    valueColor: Theme.accent
-                    value: StatsStore.revision >= 0 ? StatsStore.best(page.statsKey).toFixed(0) : ""
-                }
-                StatTile {
-                    label: "Avg (last 10)"
-                    value: StatsStore.revision >= 0 ? StatsStore.average(page.statsKey, 10).toFixed(0) : ""
-                }
-                StatTile {
-                    label: "Played"
-                    value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -392,13 +378,14 @@ Page {
                             font.bold: true
                             color: Theme.accent
                         }
-                        Button {
-                            flat: true
-                            text: "End"
-                            implicitHeight: 36
-                            topInset: 0
-                            bottomInset: 0
+                        AccentButton {
+                            Layout.fillWidth: false
+                            implicitHeight: 40
+                            variant: "text"
+                            fill: Theme.textMuted
+                            font.pixelSize: Theme.fontBody
                             focusPolicy: Qt.NoFocus
+                            text: "End"
                             onClicked: page.end()
                         }
                     }
@@ -619,13 +606,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: page.end()
+
             ResultHeader {
                 label: "Points"
                 value: game.total + " / 1000"
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                         : game.hits < 6 ? "Ranges too tight: only " + game.hits + " of 10 inside (aim for 8)"
+                caption: game.hits < 6 ? "Ranges too tight: only " + game.hits + " of 10 inside (aim for 8)"
                          : game.hits === 10 && game.medianWidthFactor > 5 ? "Every truth inside, but wide: try tighter"
                          : "Well calibrated"
             }
@@ -729,16 +720,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.blue }] : []
                 }
-            }
-
-            AccentButton {
-                text: "New game"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: page.end()
             }
         }
     }

@@ -10,6 +10,7 @@ Page {
     background: Rectangle { color: Theme.background }
 
     readonly property var deck: MistakeDeck.revision >= 0 ? MistakeDeck.summary(StatsStore.today) : ({})
+    readonly property bool inGame: session.running
 
     function handleBack() {
         if (session.running) {
@@ -71,12 +72,15 @@ Page {
         currentIndex: session.running || (session.finished && play.revealing) ? 1 : session.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "Questions you got wrong come back after 1, 3 and 7 days. Get one right three times and it's mastered."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: page.deck.due > 0
+                         ? (page.deck.due > 20 ? "Review 20 of " + page.deck.due + " due" : "Review " + page.deck.due + " due")
+                         : page.deck.active > 0 ? "Practise early" : ""
+            onPrimaryClicked: page.begin(page.deck.due === 0)
+
+            GameHeader {
+                gameKey: "review"
+                description: "Questions you got wrong come back after 1, 3 and 7 days. Get one right three times and it's mastered."
             }
 
             Label {
@@ -157,27 +161,16 @@ Page {
                 }
             }
 
-            AccentButton {
-                visible: page.deck.due > 0
-                text: page.deck.due > 20 ? "Review 20 of " + page.deck.due + " due" : "Review " + page.deck.due + " due"
-                onClicked: page.begin(false)
-            }
             Label {
                 Layout.fillWidth: true
                 visible: page.deck.due === 0 && page.deck.nextDue !== ""
                 horizontalAlignment: Text.AlignHCenter
                 text: "Nothing due today. Next due: " + page.shortDate(page.deck.nextDue)
+                      + ". Practising early doesn't change the schedule."
                 color: Theme.textMuted
                 wrapMode: Text.WordWrap
             }
 
-            AccentButton {
-                visible: page.deck.due === 0 && page.deck.active > 0
-                outlined: true
-                text: "Practise early (schedule unchanged)"
-                font.pixelSize: 15
-                onClicked: page.begin(true)
-            }
             SectionCard {
                 title: "Settings"
                 Switch {
@@ -196,8 +189,8 @@ Page {
                 }
                 AccentButton {
                     visible: page.deck.total > 0
-                    implicitHeight: 44
-                    outlined: true
+                    implicitHeight: 48
+                    variant: "outlined"
                     outlineTextColor: Theme.danger
                     font.pixelSize: 14
                     text: "Clear deck…"
@@ -221,12 +214,20 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: !session.early && page.deck.due > 0 ? "Review " + page.deck.due + " more" : ""
+            secondaryText: "Back to deck"
+            onPrimaryClicked: page.begin(false)
+            onSecondaryClicked: {
+                play.revealing = false
+                session.reset()
+            }
+
             ResultHeader {
                 label: session.early ? "Practice: right answers" : "Right answers"
                 value: session.correct + " / " + session.total
-                caption: highlight ? "All right!" : ""
                 highlight: session.total > 0 && session.correct === session.total
+                badge: highlight ? "✓ All right" : ""
             }
 
             RowLayout {
@@ -286,20 +287,6 @@ Page {
                             wrapMode: Text.WordWrap
                         }
                     }
-                }
-            }
-
-            AccentButton {
-                visible: !session.early && page.deck.due > 0
-                text: "Review more (" + page.deck.due + " due)"
-                onClicked: page.begin(false)
-            }
-            AccentButton {
-                outlined: true
-                text: "Back"
-                onClicked: {
-                    play.revealing = false
-                    session.reset()
                 }
             }
         }

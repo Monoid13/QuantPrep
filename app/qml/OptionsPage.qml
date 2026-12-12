@@ -12,6 +12,7 @@ Page {
     readonly property string statsKey: "options"
     // After a wrong answer the question stays up with the right answer in green, and input is locked briefly.
     readonly property bool reviewing: cooldown.running
+    readonly property bool inGame: game.running
 
     function handleBack() {
         if (game.running) {
@@ -81,14 +82,17 @@ Page {
         currentIndex: game.running || (game.finished && page.reviewing) ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "20 multiple-choice options questions in 10 minutes, the kind asked in trading interviews. "
-                      + "They start with payoffs and get harder: parity, spreads and straddles, then delta and the "
-                      + "Greeks. Tap one of the five answers, or skip. No going back."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "options"
+                statsKey: page.statsKey
+                format: v => v.toFixed(0) + " / " + game.total
+                description: "20 multiple-choice options questions in 10 minutes, the kind asked in trading interviews. "
+                             + "They start with payoffs and get harder: parity, spreads and straddles, then delta and the "
+                             + "Greeks. Tap one of the five answers, or skip. No going back."
             }
 
             SectionCard {
@@ -124,28 +128,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-                RowLayout {
-                    spacing: 8
-                    visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                    StatTile {
-                        label: "Best"
-                        valueColor: Theme.accent
-                        value: StatsStore.revision >= 0 ? StatsStore.best(page.statsKey).toFixed(0) + " / " + game.total : ""
-                    }
-                    StatTile {
-                        label: "Avg (last 10)"
-                        value: StatsStore.revision >= 0 ? StatsStore.average(page.statsKey, 10).toFixed(1) : ""
-                    }
-                    StatTile {
-                        label: "Played"
-                        value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                    }
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -173,28 +155,15 @@ Page {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 10
 
-                    TimerBar {
-                        Layout.fillWidth: true
+                    PlayHeader {
+                        progressText: "Q " + Math.min(game.index + (page.reviewing ? 0 : 1), game.total) + " / " + game.total
                         timeLeft: game.timeLeft
-                        total: game.durationSeconds
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 14
-                        Label {
-                            text: "Q " + Math.min(game.index + (page.reviewing ? 0 : 1), game.total) + " / " + game.total
-                            color: Theme.textMuted
-                        }
-                        Item { Layout.fillWidth: true }
+                        timeTotal: game.durationSeconds
+                        endEnabled: game.running
+                        onEndClicked: game.stop()
                         Label { text: "✓ " + game.correct; color: Theme.accent; font.bold: true }
                         Label { text: "✕ " + game.wrong; color: Theme.danger; font.bold: true }
                         Label { text: "» " + game.skipped; color: Theme.textMuted; font.bold: true }
-                        Button {
-                            flat: true
-                            text: "End"
-                            onClicked: game.stop()
-                        }
                     }
 
                     Label {
@@ -262,6 +231,7 @@ Page {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: 44
+                            focusPolicy: Qt.NoFocus
                             onPressed: page.choose(index) // on press: speed matters
                             background: Rectangle {
                                 radius: 12
@@ -310,6 +280,7 @@ Page {
                         implicitHeight: 44
                         outlined: true
                         font.pixelSize: 15
+                        focusPolicy: Qt.NoFocus
                         text: "Skip"
                         enabled: !page.reviewing
                         onClicked: page.skip()
@@ -319,13 +290,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: "Score out of " + game.total
                 value: game.score
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, StatsStore.best(page.statsKey).toFixed(0))
+                caption: StatsStore.revision >= 0 ? "Best " + StatsStore.best(page.statsKey).toFixed(0) : ""
             }
 
             RowLayout {
@@ -433,16 +408,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.warning }] : []
                 }
-            }
-
-            AccentButton {
-                text: "Try another set"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: game.reset()
             }
         }
     }

@@ -30,6 +30,7 @@ Page {
     property string typed: ""
 
     readonly property string statsKey: mode === "grid" ? "memory-grid" : "memory-digits"
+    readonly property bool inGame: phase === "show" || phase === "recall" || phase === "feedback"
 
     function handleBack() {
         if (phase !== "setup" && phase !== "over") {
@@ -191,67 +192,33 @@ Page {
         currentIndex: page.phase === "setup" ? 0 : page.phase === "over" ? 2 : 1
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "Short-term memory under time pressure, as in game-based trading assessments. "
-                      + "Each round you get right makes the next one longer. Three mistakes and it's over."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "memory"
+                statsKey: page.statsKey
+                description: "Short-term memory under time pressure, as in game-based trading assessments. "
+                             + "Each round you get right makes the next one longer. Three mistakes and it's over."
             }
             SectionCard {
                 title: "Game"
-                spacing: 8
-                Repeater {
-                    model: [
-                        { id: "grid", name: "Grid", about: "Squares light up on a 7 × 7 grid for a moment. Tap them all once they go dark." },
-                        { id: "digits", name: "Digit span", about: "Digits flash one at a time. Type them back in order." }
-                    ]
-                    Rectangle {
-                        required property var modelData
-                        readonly property bool selected: page.mode === modelData.id
-                        Layout.fillWidth: true
-                        implicitHeight: modeText.implicitHeight + 20
-                        radius: 12
-                        color: selected ? Theme.tint(Theme.accent, 0.12) : Theme.surfaceHigh
-                        border.color: selected ? Theme.accent : Theme.border
-                        border.width: selected ? 2 : 1
-                        ColumnLayout {
-                            id: modeText
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: 12
-                            spacing: 2
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label { Layout.fillWidth: true; text: modelData.name; font.bold: true; font.pixelSize: 16 }
-                                Label {
-                                    readonly property string key: modelData.id === "grid" ? "memory-grid" : "memory-digits"
-                                    text: StatsStore.revision >= 0 ? StatsStore.hasScores(key) ? "Best " + StatsStore.best(key).toFixed(0) : "" : ""
-                                    color: Theme.accent
-                                    font.bold: true
-                                    font.pixelSize: 13
-                                }
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: modelData.about
-                                color: Theme.textMuted
-                                font.pixelSize: 13
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: page.mode = modelData.id
-                        }
-                    }
+                spacing: 10
+                SegmentedChoice {
+                    model: ["Grid", "Digit span"]
+                    currentIndex: page.mode === "grid" ? 0 : 1
+                    onActivated: (index) => page.mode = index === 0 ? "grid" : "digits"
                 }
-            }
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
+                Label {
+                    Layout.fillWidth: true
+                    text: page.mode === "grid"
+                          ? "Squares light up on a 7 × 7 grid for a moment. Tap them all once they go dark."
+                          : "Digits flash one at a time. Type them back in order."
+                    color: Theme.textMuted
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
+                }
             }
         }
 
@@ -467,13 +434,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: page.phase = "setup"
+
             ResultHeader {
                 label: page.mode === "grid" ? "Most squares remembered" : "Longest digit span"
                 value: page.best
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, StatsStore.best(page.statsKey).toFixed(0))
+                caption: StatsStore.revision >= 0 ? "Best " + StatsStore.best(page.statsKey).toFixed(0) : ""
             }
             Label {
                 Layout.fillWidth: true
@@ -490,15 +461,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.accent }] : []
                 }
-            }
-            AccentButton {
-                text: "Play again"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Change game"
-                onClicked: page.phase = "setup"
             }
         }
     }

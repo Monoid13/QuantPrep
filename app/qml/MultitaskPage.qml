@@ -13,6 +13,7 @@ Page {
     // Only full three-minute runs are recorded: the last minute is the hardest, so ending early would
     // otherwise be the easy way to a best score.
     property bool endedEarly: false
+    readonly property bool inGame: game.running
 
     function handleBack() {
         if (game.running) {
@@ -81,13 +82,17 @@ Page {
         currentIndex: game.running ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "Three minutes of doing several things at once, like the multitasking tests some trading "
-                      + "firms use. It gets busier every minute."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "multitask"
+                statsKey: page.statsKey
+                format: page.signed
+                formatAverage: page.signed
+                description: "Three minutes of doing several things at once, like the multitasking tests some trading "
+                             + "firms use. It gets busier every minute."
             }
 
             SectionCard {
@@ -127,28 +132,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-                RowLayout {
-                    spacing: 8
-                    visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                    StatTile {
-                        label: "Best"
-                        valueColor: Theme.accent
-                        value: StatsStore.revision >= 0 ? page.signed(StatsStore.best(page.statsKey)) : ""
-                    }
-                    StatTile {
-                        label: "Avg (last 10)"
-                        value: StatsStore.revision >= 0 ? page.signed(StatsStore.average(page.statsKey, 10)) : ""
-                    }
-                    StatTile {
-                        label: "Played"
-                        value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                    }
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -165,33 +148,14 @@ Page {
                 width: Math.min(parent.width - Theme.gutter * 2, Theme.maxContentWidth)
                 spacing: 10
 
-                TimerBar {
-                    Layout.fillWidth: true
+                PlayHeader {
+                    progressText: "Level " + game.level + " / 3"
                     timeLeft: game.timeLeft
-                    total: game.durationSeconds
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-                    Label {
-                        text: "Level " + game.level + " / 3"
-                        color: Theme.blue
-                        font.bold: true
-                    }
-                    Item { Layout.fillWidth: true }
-                    Label { text: "Score"; color: Theme.textMuted }
-                    Label {
-                        text: page.signed(game.score)
-                        font.pixelSize: 22
-                        font.bold: true
-                        color: game.score >= 0 ? Theme.accent : Theme.danger
-                    }
-                    Button {
-                        flat: true
-                        text: "End"
-                        onClicked: game.stop()
-                    }
+                    timeTotal: game.durationSeconds
+                    scoreLabel: "Score"
+                    scoreText: page.signed(game.score)
+                    scoreColor: game.score >= 0 ? Theme.accent : Theme.danger
+                    onEndClicked: game.stop()
                 }
 
                 // ---- Equation ----
@@ -238,12 +202,14 @@ Page {
                                 implicitHeight: 52
                                 text: "FALSE"
                                 fill: Theme.danger
+                                focusPolicy: Qt.NoFocus
                                 onPressed: game.answer(false)
                             }
                             AccentButton {
                                 Layout.preferredWidth: 1
                                 implicitHeight: 52
                                 text: "TRUE"
+                                focusPolicy: Qt.NoFocus
                                 onPressed: game.answer(true)
                             }
                         }
@@ -303,6 +269,7 @@ Page {
                             text: "ALERT"
                             fill: Theme.warning
                             enabled: game.level >= 3
+                            focusPolicy: Qt.NoFocus
                             onPressed: game.tapAlert()
                         }
                     }
@@ -388,15 +355,19 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: "Score"
                 value: page.signed(game.score)
                 valueColor: game.score >= 0 ? Theme.accent : Theme.danger
                 highlight: page.newBest
                 caption: page.endedEarly ? "Ended early: not recorded"
-                         : page.newBest ? "New personal best!"
-                         : "Best " + (StatsStore.revision, page.signed(StatsStore.best(page.statsKey)))
+                         : StatsStore.revision >= 0 ? "Best " + page.signed(StatsStore.best(page.statsKey)) : ""
             }
 
             SectionCard {
@@ -506,16 +477,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.blue }] : []
                 }
-            }
-
-            AccentButton {
-                text: "Play again"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: game.reset()
             }
         }
     }

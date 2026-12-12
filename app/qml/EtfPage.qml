@@ -11,6 +11,7 @@ Page {
 
     property bool newBest: false
     property string message: ""
+    readonly property bool inGame: sim.running
 
     function handleBack() {
         if (sim.running) {
@@ -59,14 +60,34 @@ Page {
         currentIndex: sim.running ? 1 : sim.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "Two minutes of live quotes on three stocks and an ETF that holds one share of each. "
-                      + "When a stock jumps, the ETF's market maker is slow to follow, so for a moment you can buy "
-                      + "the ETF below the stocks (or sell it above). Trade the gap and stay hedged."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "etf"
+                statsKey: "etf"
+                format: page.dollars
+                formatAverage: page.dollars
+                description: "Two minutes of live quotes on three stocks and an ETF that holds one share of each. "
+                             + "When a stock jumps, the ETF's market maker is slow to follow, so for a moment you can buy "
+                             + "the ETF below the stocks (or sell it above). Trade the gap and stay hedged."
+            }
+            SectionCard {
+                title: "Options"
+                Switch {
+                    Layout.fillWidth: true
+                    text: "Show the basket price"
+                    checked: sim.showBasket
+                    onToggled: sim.showBasket = checked
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: "The three stocks' prices added up, with the arbitrage it points to."
+                    color: Theme.textMuted
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
+                }
             }
             SectionCard {
                 title: "Rules"
@@ -83,36 +104,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-            }
-            SectionCard {
-                title: "Practice aid"
-                Switch {
-                    Layout.fillWidth: true
-                    text: "Show the basket price (sum of the stocks)"
-                    checked: sim.showBasket
-                    onToggled: sim.showBasket = checked
-                }
-                RowLayout {
-                    spacing: 8
-                    visible: StatsStore.revision >= 0 && StatsStore.hasScores("etf")
-                    StatTile {
-                        label: "Best P&L"
-                        valueColor: Theme.accent
-                        value: StatsStore.revision >= 0 ? page.dollars(StatsStore.best("etf")) : ""
-                    }
-                    StatTile {
-                        label: "Avg (last 10)"
-                        value: StatsStore.revision >= 0 ? page.dollars(StatsStore.average("etf", 10)) : ""
-                    }
-                    StatTile {
-                        label: "Played"
-                        value: StatsStore.revision >= 0 ? StatsStore.plays("etf") : ""
-                    }
-                }
-            }
-            AccentButton {
-                text: "Open the market"
-                onClicked: page.begin()
             }
         }
 
@@ -194,7 +185,9 @@ Page {
                                 Layout.fillHeight: true
                                 Layout.preferredWidth: 1
                                 fill: Theme.danger
-                                textColor: "#1A0606"
+                                textColor: Theme.highlightInk
+                                cornerRadius: Theme.radiusSmall
+                                focusPolicy: Qt.NoFocus
                                 text: "Sell " + modelData.bid.toFixed(2)
                                 font.pixelSize: 15
                                 onClicked: sim.trade(index, false)
@@ -202,6 +195,8 @@ Page {
                             AccentButton {
                                 Layout.fillHeight: true
                                 Layout.preferredWidth: 1
+                                cornerRadius: Theme.radiusSmall
+                                focusPolicy: Qt.NoFocus
                                 text: "Buy " + modelData.ask.toFixed(2)
                                 font.pixelSize: 15
                                 onClicked: sim.trade(index, true)
@@ -233,13 +228,18 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: sim.reset()
+
             ResultHeader {
                 label: "P&L after closing out"
                 value: page.dollars(sim.pnlIfClosed)
                 valueColor: sim.pnlIfClosed >= 0 ? Theme.accent : Theme.danger
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!" : sim.trades + " trades"
+                caption: sim.trades + " trades"
             }
             SectionCard {
                 title: "P&L through the session"
@@ -264,15 +264,6 @@ Page {
                     referenceValue: 0
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("etf", 30), color: Theme.blue }] : []
                 }
-            }
-            AccentButton {
-                text: "Trade again"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: sim.reset()
             }
         }
     }
