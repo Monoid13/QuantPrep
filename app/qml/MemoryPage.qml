@@ -31,6 +31,10 @@ Page {
 
     readonly property string statsKey: mode === "grid" ? "memory-grid" : "memory-digits"
     readonly property bool inGame: phase === "show" || phase === "recall" || phase === "feedback"
+    // Leaving early still records the best so far (see handleBack).
+    readonly property string quitMessage: best > 0
+        ? "Your best so far, " + best + ", is saved as this game's score. The game doesn't pause while this is open."
+        : "Nothing is scored until you get a round right. The game doesn't pause while this is open."
 
     function handleBack() {
         if (phase !== "setup" && phase !== "over") {

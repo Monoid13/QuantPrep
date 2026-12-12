@@ -137,11 +137,16 @@ ApplicationWindow {
         readonly property real textWidth: Math.min(window.width - 48, 360) - 48
         width: textWidth + leftPadding + rightPadding
         modal: true
+        // Takes the keyboard while open, so Escape is Keep playing.
+        focus: true
         title: "Leave this round?"
         Label {
             width: quitDialog.textWidth
             wrapMode: Text.WordWrap
-            text: "This round won't be scored. The clock keeps running while this is open."
+            // A page can say what leaving costs with `quitMessage` (Memory keeps the best so far).
+            text: stack.currentItem && stack.currentItem.quitMessage
+                  ? stack.currentItem.quitMessage
+                  : "This round won't be scored, and the game doesn't pause while this is open."
         }
         footer: DialogButtonBox {
             Button {
@@ -160,6 +165,15 @@ ApplicationWindow {
             const page = stack.currentItem
             if (page && page.handleBack)
                 page.handleBack()
+        }
+        // The round can end underneath (the clock ran out): there is nothing left to leave.
+        Connections {
+            target: stack.currentItem
+            ignoreUnknownSignals: true
+            function onInGameChanged() {
+                if (quitDialog.visible && !stack.currentItem.inGame)
+                    quitDialog.close()
+            }
         }
         // The page takes the keyboard again, so typed answers keep reaching the game.
         onClosed: {

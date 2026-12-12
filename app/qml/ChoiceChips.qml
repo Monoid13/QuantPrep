@@ -27,8 +27,11 @@ Flow {
             Accessible.checkable: true
             Accessible.checked: selected
             onClicked: {
-                chips.currentIndex = index
+                // The owner's binding usually follows the choice; set it here only if it did not, so a
+                // currentIndex bound to a setting keeps tracking it (e.g. Restore standard settings).
                 chips.activated(index)
+                if (chips.currentIndex !== index)
+                    chips.currentIndex = index
             }
 
             background: Rectangle {

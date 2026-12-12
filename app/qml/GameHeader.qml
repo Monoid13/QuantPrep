@@ -15,7 +15,8 @@ ColumnLayout {
     property var formatAverage: v => v.toFixed(1)
 
     readonly property var game: GameCatalog.find(gameKey)
-    // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
+    // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition. The tiles read it
+    // too: hasScores stays true after another game, so it alone would not refresh them.
     readonly property bool hasScores: statsKey !== "" && StatsStore.revision >= 0 && StatsStore.hasScores(statsKey)
 
     Layout.fillWidth: true
@@ -61,16 +62,16 @@ ColumnLayout {
         spacing: 8
         StatTile {
             label: "Best"
-            value: gameHeader.hasScores ? gameHeader.format(StatsStore.best(gameHeader.statsKey)) : ""
+            value: StatsStore.revision >= 0 && gameHeader.hasScores ? gameHeader.format(StatsStore.best(gameHeader.statsKey)) : ""
             valueColor: gameHeader.game ? gameHeader.game.tint : Theme.accent
         }
         StatTile {
             label: "Avg (last 10)"
-            value: gameHeader.hasScores ? gameHeader.formatAverage(StatsStore.average(gameHeader.statsKey, 10)) : ""
+            value: StatsStore.revision >= 0 && gameHeader.hasScores ? gameHeader.formatAverage(StatsStore.average(gameHeader.statsKey, 10)) : ""
         }
         StatTile {
             label: "Played"
-            value: gameHeader.hasScores ? String(StatsStore.plays(gameHeader.statsKey)) : ""
+            value: StatsStore.revision >= 0 && gameHeader.hasScores ? String(StatsStore.plays(gameHeader.statsKey)) : ""
         }
     }
 
