@@ -190,6 +190,12 @@ Page {
             entries: [{ key: "balloons-hidden", name: "", color: Theme.accent }]
         }
         ScoreSection {
+            title: "Edge & Sizing (Kelly efficiency)"
+            entries: [{ key: "betting", name: "", color: Theme.accent }]
+            format: (v) => (Math.round(v) < 0 ? "−" : "") + Math.abs(Math.round(v)) + "%"
+            formatAverage: (v) => (Math.round(v) < 0 ? "−" : "") + Math.abs(Math.round(v)) + "%"
+        }
+        ScoreSection {
             title: "Memory"
             entries: [{ key: "memory-grid", name: "Grid", color: Theme.accent },
                       { key: "memory-digits", name: "Digit span", color: Theme.blue }]

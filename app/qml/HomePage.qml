@@ -109,6 +109,23 @@ Page {
             onClicked: page.open("BalloonPage")
         }
 
+        GameCard {
+            title: "Edge & Sizing"
+            tag: "SIZING"
+            glyph: "f*"
+            tint: Theme.accent
+            subtitle: "20 gambles and a $1,000 bankroll. Work out the odds, spot the bad bets and size the "
+                      + "good ones. Scored against the Kelly criterion."
+            stat: {
+                StatsStore.revision
+                if (!StatsStore.hasScores("betting"))
+                    return ""
+                const b = Math.round(StatsStore.best("betting"))
+                return "Best: " + (b < 0 ? "−" : "") + Math.abs(b) + "% Kelly"
+            }
+            onClicked: page.open("BettingPage")
+        }
+
         SectionLabel { text: "TRADING" }
 
         GameCard {

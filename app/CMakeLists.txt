@@ -55,6 +55,7 @@ set(QUANTPREP_QML_FILES
     qml/PhotoViewerPage.qml
     qml/ScoreSection.qml
     qml/OptionsPage.qml
+    qml/BettingPage.qml
 )
 if(Qt6Multimedia_FOUND)
     list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
@@ -96,6 +97,7 @@ qt_add_qml_module(QuantPrep
         src/etftrader.h src/etftrader.cpp
         src/backup.h src/backup.cpp
         src/optionsgame.h src/optionsgame.cpp
+        src/bettinggame.h src/bettinggame.cpp
 )
 
 if(Qt6Multimedia_FOUND)

@@ -58,6 +58,14 @@ per pump between 10% and 50% for each colour separately, so any colour can be th
 - **Results** separate luck from skill: the expected value of your stopping decisions against the optimal plan,
   balloon by balloon, with the rule behind it (keep pumping while the pumps in the balloon are fewer than (1 − p) / p).
 
+**Edge & Sizing.** A bankroll of $1,000 and 20 gambles. Each offer is an event and a payout, such as "roll two
+dice, you win on 9 or more, pays 3 to 1": work out the chance (stated at first, then counted from dice, cards and
+urns), decide whether the bet has an edge, and choose a stake of up to half the bankroll, or pass. About a third of
+the offers are bad bets. The score is Kelly efficiency: the expected growth your stakes give the bankroll against
+that of the Kelly stake (f* = edge / odds), so 100% is perfect sizing, passing everything scores 0 and reckless
+over-betting goes negative. Results compare your bankroll with Kelly's on the same outcomes and review every offer
+with the working. An optional 20-second clock keeps it brisk.
+
 **Question Bank.** Your own interview questions, with answers, hints and worked solutions. It starts empty: add
 questions on the device, import them as JSON, or bundle them in `app/data/questions.json`.
 
@@ -109,11 +117,11 @@ The layout adapts to the device:
 ```
 poker/           Hold'em engine: table, hand evaluator, equity, bots, coach, drills, course (no Qt dependency)
 core/            Portable C++17 logic (no Qt dependency)
-  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options
+  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting
 tests/           Unit tests for the engines (CTest)
 app/
   src/           Qt controllers exposed to QML (ZetamacGame, QuestionBank, StatsStore, DeviceInsets,
-                 PokerData, PokerGame, PokerDrill, OptionsGame)
+                 PokerData, PokerGame, PokerDrill, OptionsGame, BettingGame)
   qml/           User interface
   data/questions.json  Bundled question bank
 ```
