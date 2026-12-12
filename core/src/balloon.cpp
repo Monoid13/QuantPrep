@@ -38,11 +38,17 @@ void BalloonRound::start(Random& rng, bool hiddenOdds)
 {
     hiddenOdds_ = hiddenOdds;
     types_ = standardBalloonTypes();
-    // Each colour gets its own chance, independently: no colour is reliably safer than another.
+    // One colour in each band (10-20%, 20-30%, 30-40%, 40-50%), with the bands shuffled between
+    // the colours each game, so the odds are always spread out but no colour is reliably safer.
     // Whole percentages, so the odds read cleanly when revealed.
-    for (BalloonType& t : types_)
-        t.popChance = rng.uniformInt(static_cast<int>(kBalloonMinPopChance * 100),
-                                     static_cast<int>(kBalloonMaxPopChance * 100)) / 100.0;
+    std::vector<int> bands(types_.size());
+    for (std::size_t i = 0; i < bands.size(); ++i)
+        bands[i] = static_cast<int>(i);
+    rng.shuffle(bands.begin(), bands.end());
+    for (std::size_t i = 0; i < types_.size(); ++i) {
+        const int lo = static_cast<int>(kBalloonMinPopChance * 100) + bands[i] * kBalloonBandWidth;
+        types_[i].popChance = rng.uniformInt(lo, lo + kBalloonBandWidth) / 100.0;
+    }
     sequence_.clear();
     for (int i = 0; i < kBalloons; ++i)
         sequence_.push_back(rng.uniformInt(0, static_cast<int>(types_.size()) - 1));

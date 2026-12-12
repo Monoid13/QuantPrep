@@ -196,6 +196,7 @@ void testBalloons()
     check(std::abs(qp::balloonExpectedValue(0.5, 3, 2) - 1.5) < 1e-12, "expected value formula");
 
     qp::Random rng(7);
+    int safestCount[4] = {};
     for (bool hidden : {false, true}) {
         for (int game = 0; game < 200; ++game) {
             qp::BalloonRound round;
@@ -223,8 +224,22 @@ void testBalloons()
                 const double p = round.types()[i].popChance;
                 check(p >= 0.10 - 1e-9 && p <= 0.50 + 1e-9, "pop chances stay between 10% and 50%");
             }
+            std::vector<double> sorted;
+            for (const auto& t : round.types())
+                sorted.push_back(t.popChance);
+            std::sort(sorted.begin(), sorted.end());
+            for (std::size_t k = 0; k < sorted.size(); ++k)
+                check(sorted[k] >= 0.10 + 0.10 * k - 1e-9 && sorted[k] <= 0.20 + 0.10 * k + 1e-9,
+                      "one colour in each 10-point band");
+            std::size_t safest = 0;
+            for (std::size_t i = 1; i < round.types().size(); ++i)
+                if (round.types()[i].popChance < round.types()[safest].popChance)
+                    safest = i;
+            ++safestCount[safest];
         }
     }
+    for (int c : safestCount)
+        check(c > 0, "every colour is sometimes the safest");
 }
 
 void testEighty()
