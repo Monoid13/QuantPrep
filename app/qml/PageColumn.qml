@@ -25,7 +25,7 @@ Flickable {
         target: flick
         property: "contentY"
         to: flick.originY
-        duration: 250
+        duration: Theme.reduceMotion ? 0 : 250
         easing.type: Easing.OutCubic
     }
 

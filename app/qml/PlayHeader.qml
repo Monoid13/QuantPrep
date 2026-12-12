@@ -100,6 +100,8 @@ ColumnLayout {
             height: parent.height
             radius: 2
             color: playHeader.urgent ? Theme.danger : Theme.accent
+            Behavior on width { enabled: Theme.animate; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
+            Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium } }
         }
     }
 }

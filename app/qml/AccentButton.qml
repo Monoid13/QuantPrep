@@ -41,6 +41,7 @@ AbstractButton {
             radius: parent.radius
             color: control.labelColor
             opacity: control.down ? 0.12 : 0
+            Behavior on opacity { enabled: Theme.animate; NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
         }
     }
 

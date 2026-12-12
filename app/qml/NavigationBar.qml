@@ -48,28 +48,38 @@ Rectangle {
                         anchors.centerIn: parent
                         spacing: bar.barHeight >= 72 ? 4 : 2
 
-                        Rectangle {
+                        // The active indicator: a tinted pill that widens out from the icon.
+                        Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 64
                             height: 32
-                            radius: 16
-                            color: tab.current ? Theme.tint(Theme.accent, 0.22)
-                                               : tab.down ? Theme.surfaceHigh : "transparent"
-                            Behavior on color { ColorAnimation { duration: 150 } }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: tab.current || tab.down ? parent.width : 32
+                                height: parent.height
+                                radius: 16
+                                color: tab.current ? Theme.tint(Theme.accent, 0.22)
+                                                   : tab.down ? Theme.surfaceHigh : "transparent"
+                                border.color: tab.current ? Theme.tint(Theme.accent, 0.3) : "transparent"
+                                Behavior on width { enabled: Theme.animate; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
+                                Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium } }
+                            }
                             Label {
                                 anchors.centerIn: parent
                                 text: tab.modelData.glyph
                                 color: tab.current ? Theme.accent : Theme.textMuted
                                 font.pixelSize: 18
                                 font.bold: true
+                                Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium } }
                             }
                         }
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: tab.modelData.name
                             color: tab.current ? Theme.text : Theme.textMuted
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.fontLabel
                             font.bold: tab.current
+                            Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium } }
                         }
                     }
                 }

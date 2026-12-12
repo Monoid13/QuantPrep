@@ -87,7 +87,8 @@ ApplicationWindow {
     }
 
     header: ToolBar {
-        Material.background: Theme.background
+        // The top of the page glow (see PageBackground) continues up behind the title.
+        Material.background: Theme.backgroundTop
         Material.elevation: 0
         // Keep the title clear of the status bar and any notch.
         implicitHeight: 56 + DeviceInsets.top
@@ -109,8 +110,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 leftPadding: stack.depth > 1 ? 0 : 12
                 text: stack.currentItem ? stack.currentItem.title : ""
-                font.pixelSize: 20
+                font.pixelSize: Theme.fontAppBar
                 font.bold: true
+                font.letterSpacing: Theme.headingSpacing
                 elide: Text.ElideRight
             }
             // Pages can put actions here with `property Component headerActions`.
@@ -193,6 +195,23 @@ ApplicationWindow {
         anchors.leftMargin: DeviceInsets.left
         anchors.rightMargin: DeviceInsets.right
         initialItem: homePage
+
+        // A page opening glides in from the right and fades up over the one it covers; going back reverses it.
+        // Tabs switch instantly. Settings › Reduce motion makes these instant too (zero durations).
+        pushEnter: Transition {
+            NumberAnimation { property: "x"; from: stack.width * 0.08; to: 0; duration: Theme.motionMedium; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.motionMedium; easing.type: Easing.OutCubic }
+        }
+        pushExit: Transition {
+            PauseAnimation { duration: Theme.motionMedium }
+        }
+        popEnter: Transition {
+            PauseAnimation { duration: Theme.motionMedium }
+        }
+        popExit: Transition {
+            NumberAnimation { property: "x"; from: 0; to: stack.width * 0.08; duration: Theme.motionMedium; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.motionMedium; easing.type: Easing.OutCubic }
+        }
     }
 
     // The stack owns pages made from a component, so switching tabs frees them.
