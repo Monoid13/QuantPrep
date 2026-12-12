@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
-import QtCore
 import QuantPrep
 
 Page {
@@ -12,115 +10,13 @@ Page {
 
     readonly property bool hasZetamac: StatsStore.revision >= 0 && StatsStore.hasScores("zetamac")
 
-    // ---- Back up & restore ----
-    property string backupMessage: ""
-    property bool backupFailed: false
-    property var pendingImport: null   // { url, created, app, summary }
-
-    function showBackupResult(result, doneText) {
-        backupFailed = !result.ok
-        backupMessage = result.ok ? doneText : result.error
-    }
-
-    function exportBackup() {
-        if (Backup.saveDialogSupported) {
-            exportDialog.open()
-            return
-        }
-        const result = Backup.exportToDocuments()
-        showBackupResult(result, "Saved to Files › On My iPhone › QuantPrep: " + result.summary + ".")
-    }
-
-    FileDialog {
-        id: exportDialog
-        title: "Save backup"
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "json"
-        nameFilters: ["QuantPrep backup (*.json)"]
-        currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
-        selectedFile: currentFolder + "/" + Backup.suggestedFileName()
-        onAccepted: {
-            const result = Backup.exportTo(selectedFile)
-            page.showBackupResult(result, "Backup saved: " + result.summary + ".")
-        }
-    }
-
-    FileDialog {
-        id: importDialog
-        title: "Choose a backup"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["QuantPrep backup (*.json)", "All files (*)"]
-        currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
-        onAccepted: {
-            const info = Backup.inspect(selectedFile)
-            if (!info.ok) {
-                page.showBackupResult(info, "")
-                return
-            }
-            page.pendingImport = { url: selectedFile, created: info.created, app: info.app, summary: info.summary }
-            confirmImport.open()
-        }
-    }
-
-    Dialog {
-        id: confirmImport
-        anchors.centerIn: parent
-        modal: true
-        title: "Restore this backup?"
-        standardButtons: Dialog.Cancel | Dialog.Ok
-        onAccepted: {
-            const result = Backup.importFrom(page.pendingImport.url)
-            page.showBackupResult(result, "Restored: " + result.summary + ".")
-            page.pendingImport = null
-        }
-        onRejected: page.pendingImport = null
-        Label {
-            width: Math.min(page.width - 96, 320)
-            wrapMode: Text.WordWrap
-            text: !page.pendingImport ? ""
-                  : "Backup from " + (page.pendingImport.created || "an unknown date")
-                    + (page.pendingImport.app ? " (QuantPrep " + page.pendingImport.app + ")" : "") + ":\n"
-                    + page.pendingImport.summary + ".\n\n"
-                    + "This replaces everything on this device: questions, notes, photos, scores and settings. "
-                    + "A safety copy of your current data is kept, so you can undo it."
-        }
-    }
-
-    Dialog {
-        id: confirmUndo
-        anchors.centerIn: parent
-        modal: true
-        title: "Undo the last import?"
-        standardButtons: Dialog.Cancel | Dialog.Ok
-        onAccepted: page.showBackupResult(Backup.undoImport(), "Your data from before the import is back.")
-        Label {
-            width: Math.min(page.width - 96, 320)
-            wrapMode: Text.WordWrap
-            text: "This puts back exactly what you had before the last import, replacing what is there now."
-        }
-    }
-
-    Dialog {
-        id: confirmReset
-        anchors.centerIn: parent
-
-        modal: true
-        title: "Reset statistics?"
-        standardButtons: Dialog.Cancel | Dialog.Reset
-        onReset: {
-            StatsStore.clear()
-            QuestionBank.resetProgress()
-            close()
-        }
-        Label {
-            width: Math.min(page.width - 96, 300)
-            wrapMode: Text.WordWrap
-            text: "All game scores, the daily streak and solved / review marks will be erased. "
-                  + "Stars, notes, highlights and the mistake deck are kept."
-        }
+    // Glides back to the top when the Progress tab is tapped again.
+    function scrollToTop() {
+        body.scrollToTop()
     }
 
     PageColumn {
+        id: body
         anchors.fill: parent
 
         SectionCard {
@@ -292,57 +188,10 @@ Page {
             }
         }
 
-        SectionCard {
-            title: "Back up & restore"
-            Label {
-                Layout.fillWidth: true
-                text: "Save everything in one file: your questions, notes, highlights, solved and review marks, "
-                      + "photos, game scores, the daily streak, the mistake deck, poker history and settings. "
-                      + "Restore it after reinstalling, or on a new phone."
-                color: Theme.textMuted
-                font.pixelSize: 13
-                wrapMode: Text.WordWrap
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                AccentButton {
-                    implicitHeight: 46
-                    font.pixelSize: 15
-                    text: "Export backup"
-                    onClicked: page.exportBackup()
-                }
-                AccentButton {
-                    implicitHeight: 46
-                    font.pixelSize: 15
-                    outlined: true
-                    text: "Import backup"
-                    onClicked: importDialog.open()
-                }
-            }
-            AccentButton {
-                visible: Backup.canUndoImport
-                implicitHeight: 42
-                font.pixelSize: 14
-                outlined: true
-                outlineTextColor: Theme.orange
-                text: "Undo last import"
-                onClicked: confirmUndo.open()
-            }
-            Label {
-                Layout.fillWidth: true
-                visible: page.backupMessage !== ""
-                text: page.backupMessage
-                color: page.backupFailed ? Theme.danger : Theme.accent
-                font.pixelSize: 13
-                wrapMode: Text.WordWrap
-            }
-        }
-
         AccentButton {
-            outlined: true
-            text: "Reset statistics"
-            onClicked: confirmReset.open()
+            variant: "tonal"
+            text: "Back up, restore or reset in Settings"
+            onClicked: page.StackView.view.push(Qt.resolvedUrl("SettingsPage.qml"))
         }
     }
 

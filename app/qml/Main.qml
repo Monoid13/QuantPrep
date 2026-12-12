@@ -42,15 +42,30 @@ ApplicationWindow {
     }
 
     function selectTab(index) {
-        if (index === currentTab && stack.depth === 1)
+        // Tapping the tab you are on scrolls it back to the top.
+        if (index === currentTab && stack.depth === 1) {
+            const page = stack.currentItem
+            if (page && page.scrollToTop)
+                page.scrollToTop()
             return
+        }
         currentTab = index
         stack.replace(null, index === 0 ? homePage : Qt.resolvedUrl(tabs[index].page + ".qml"), {}, StackView.Immediate)
     }
 
     // Returns false when there is nowhere to go back to: the Practice tab's own page with nothing open on it.
     function goBack() {
+        // Also while it is still opening, so a second Back cannot open it twice.
+        if (quitDialog.visible) {
+            quitDialog.reject()
+            return true
+        }
         const page = stack.currentItem
+        // Leaving a round that is still going asks first (Settings can turn this off).
+        if (page && page.inGame === true && AppSettings.confirmQuit) {
+            quitDialog.open()
+            return true
+        }
         if (page && page.handleBack && page.handleBack())
             return true
         if (stack.depth > 1) {
@@ -103,6 +118,53 @@ ApplicationWindow {
                 sourceComponent: stack.currentItem && stack.currentItem.headerActions
                                  ? stack.currentItem.headerActions : null
             }
+            ToolButton {
+                visible: stack.depth === 1
+                text: "⚙"
+                font.pixelSize: 22
+                Accessible.name: "Settings"
+                onClicked: window.openPage("SettingsPage")
+            }
+        }
+    }
+
+    // Asked before Back leaves a running game. The game carries on underneath while it is open.
+    Dialog {
+        id: quitDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        // A fixed width: sizing it from its own text loops the Material dialog's height.
+        readonly property real textWidth: Math.min(window.width - 48, 360) - 48
+        width: textWidth + leftPadding + rightPadding
+        modal: true
+        title: "Leave this round?"
+        Label {
+            width: quitDialog.textWidth
+            wrapMode: Text.WordWrap
+            text: "This round won't be scored. The clock keeps running while this is open."
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: "Keep playing"
+                flat: true
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+            Button {
+                text: "Leave"
+                flat: true
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+        }
+        // Leave ends the round the way the page's own Back does; the page stays open on its set-up.
+        onAccepted: {
+            const page = stack.currentItem
+            if (page && page.handleBack)
+                page.handleBack()
+        }
+        // The page takes the keyboard again, so typed answers keep reaching the game.
+        onClosed: {
+            if (stack.currentItem)
+                stack.currentItem.forceActiveFocus()
         }
     }
 

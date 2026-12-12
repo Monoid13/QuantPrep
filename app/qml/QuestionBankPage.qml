@@ -23,6 +23,12 @@ Page {
             open("QuestionDetailPage", { questionId: id })
     }
 
+    // Back to the first question when the Study tab is tapped again.
+    function scrollToTop() {
+        list.cancelFlick()
+        list.positionViewAtBeginning()
+    }
+
     Dialog {
         id: confirmDelete
         property string questionId: ""
