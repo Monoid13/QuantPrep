@@ -1,8 +1,11 @@
 #include "orderbookgame.h"
 
-#include <QVariantMap>
+#include "bookview.h"
+#include "mistakedeck.h"
 
-#include <algorithm>
+#include "quantcore/drill.hpp"
+
+#include <QVariantMap>
 
 OrderBookGame::OrderBookGame(QObject* parent)
     : TimedGame(parent)
@@ -84,7 +87,13 @@ void OrderBookGame::choose(int index)
     const qp::BookQuestion& q = paper_[results_.size()];
     if (index < 0 || index >= static_cast<int>(q.choices.size()))
         return;
-    record(index == q.correct ? Verdict::Correct : Verdict::Wrong, index);
+    if (index == q.correct) {
+        record(Verdict::Correct, index);
+    } else {
+        MistakeDeck::instance()->add(qp::drillFromBook(q), QString::fromStdString(q.choices[static_cast<std::size_t>(index)]),
+                                     QStringLiteral("game"));
+        record(Verdict::Wrong, index);
+    }
 }
 
 void OrderBookGame::skip()
@@ -162,30 +171,5 @@ QVariantMap OrderBookGame::snapshot(int i) const
     if (i < 0 || i >= static_cast<int>(paper_.size()))
         return {};
     const qp::BookQuestion& q = paper_[static_cast<std::size_t>(i)];
-    int maxSize = 1;
-    const auto levels = [&maxSize](const std::vector<qp::BookLevel>& side) {
-        QVariantList list;
-        for (const qp::BookLevel& l : side) {
-            maxSize = std::max(maxSize, l.size);
-            list << QVariantMap{
-                {QStringLiteral("price"), QString::fromStdString(qp::formatCents(l.price))},
-                {QStringLiteral("size"), l.size},
-            };
-        }
-        return list;
-    };
-    QVariantList tape;
-    for (const qp::TapePrint& t : q.tape)
-        tape << QVariantMap{
-            {QStringLiteral("price"), QString::fromStdString(qp::formatCents(t.price))},
-            {QStringLiteral("size"), t.size},
-            {QStringLiteral("side"), t.buyerInitiated ? QStringLiteral("B") : QStringLiteral("S")},
-        };
-    QVariantMap map;
-    map[QStringLiteral("bids")] = levels(q.book.bids);
-    map[QStringLiteral("asks")] = levels(q.book.asks);
-    map[QStringLiteral("tape")] = tape;
-    map[QStringLiteral("events")] = toList(q.events);
-    map[QStringLiteral("maxSize")] = maxSize;
-    return map;
+    return bookSnapshot(q.book, q.tape, q.events);
 }

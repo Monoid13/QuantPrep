@@ -1,5 +1,9 @@
 #include "eightygame.h"
 
+#include "mistakedeck.h"
+
+#include "quantcore/drill.hpp"
+
 #include <QSettings>
 #include <QVariantMap>
 
@@ -58,8 +62,13 @@ void EightyGame::choose(int index)
     const qp::EightyQuestion& q = paper_[results_.size()];
     if (index < 0 || index >= static_cast<int>(q.choices.size()))
         return;
-    record(index == q.correct ? Verdict::Correct : Verdict::Wrong,
-           QString::fromStdString(qp::formatEightyNumber(q.choices[static_cast<std::size_t>(index)])));
+    const QString given = QString::fromStdString(qp::formatEightyNumber(q.choices[static_cast<std::size_t>(index)]));
+    if (index == q.correct) {
+        record(Verdict::Correct, given);
+    } else {
+        MistakeDeck::instance()->add(qp::drillFromEighty(q), given, QStringLiteral("game"));
+        record(Verdict::Wrong, given);
+    }
 }
 
 void EightyGame::skip()

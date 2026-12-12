@@ -1,5 +1,9 @@
 #include "optionsgame.h"
 
+#include "mistakedeck.h"
+
+#include "quantcore/drill.hpp"
+
 #include <QVariantMap>
 
 OptionsGame::OptionsGame(QObject* parent)
@@ -82,7 +86,13 @@ void OptionsGame::choose(int index)
     const qp::OptionsQuestion& q = paper_[results_.size()];
     if (index < 0 || index >= static_cast<int>(q.choices.size()))
         return;
-    record(index == q.correct ? Verdict::Correct : Verdict::Wrong, index);
+    if (index == q.correct) {
+        record(Verdict::Correct, index);
+    } else {
+        MistakeDeck::instance()->add(qp::drillFromOptions(q), QString::fromStdString(q.choices[static_cast<std::size_t>(index)]),
+                                     QStringLiteral("game"));
+        record(Verdict::Wrong, index);
+    }
 }
 
 void OptionsGame::skip()

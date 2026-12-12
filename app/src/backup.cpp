@@ -1,5 +1,6 @@
 #include "backup.h"
 
+#include "mistakedeck.h"
 #include "pokerdata.h"
 #include "questionbank.h"
 #include "statsstore.h"
@@ -148,6 +149,7 @@ QString Backup::summarize(const QJsonObject& root)
     const QJsonObject games = json(QStringLiteral("stats.json")).object().value(QStringLiteral("games")).toObject();
     for (auto it = games.begin(); it != games.end(); ++it)
         scores += it.value().toArray().size();
+    const int reviewCards = json(QStringLiteral("review.json")).object().value(QStringLiteral("cards")).toArray().size();
     const bool poker = files.contains(QStringLiteral("poker/progress.json")) || files.contains(QStringLiteral("poker/history.json"));
 
     QStringList parts;
@@ -155,6 +157,7 @@ QString Backup::summarize(const QJsonObject& root)
     parts << QStringLiteral("%1 with notes or marks").arg(annotated);
     parts << QStringLiteral("%1 photo%2").arg(photos).arg(photos == 1 ? "" : "s");
     parts << QStringLiteral("%1 game score%2").arg(scores).arg(scores == 1 ? "" : "s");
+    parts << QStringLiteral("%1 review card%2").arg(reviewCards).arg(reviewCards == 1 ? "" : "s");
     if (poker)
         parts << QStringLiteral("poker history");
     return parts.join(QStringLiteral(", "));
@@ -305,4 +308,5 @@ void Backup::reloadEverything()
             bank->reload();
     }
     PokerData::instance()->reload();
+    MistakeDeck::instance()->reload();
 }

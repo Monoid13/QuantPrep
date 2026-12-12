@@ -1,8 +1,13 @@
 #include "statsstore.h"
 
+#include "dayclock.h"
+
+#include "quantcore/calendar.hpp"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSaveFile>
@@ -17,8 +22,25 @@ constexpr int kMaxEntriesPerGame = 500;
 
 StatsStore::StatsStore(QObject* parent)
     : QObject(parent)
+    , today_(localToday())
 {
     load();
+    dayTimer_.setInterval(60 * 1000);
+    connect(&dayTimer_, &QTimer::timeout, this, &StatsStore::refreshToday);
+    dayTimer_.start();
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive)
+            refreshToday();
+    });
+}
+
+void StatsStore::refreshToday()
+{
+    const QString now = localToday();
+    if (now == today_)
+        return;
+    today_ = now;
+    emit todayChanged();
 }
 
 QString StatsStore::filePath() const
@@ -130,4 +152,49 @@ void StatsStore::clear(const QString& game)
     save();
     ++revision_;
     emit changed();
+}
+
+bool StatsStore::hasDaily(const QString& date) const
+{
+    for (const QJsonValue& v : games_.value(QStringLiteral("daily")).toArray())
+        if (v.toObject().value(QStringLiteral("details")).toObject().value(QStringLiteral("date")).toString() == date)
+            return true;
+    return false;
+}
+
+QVariantMap StatsStore::dailySummary(const QString& today) const
+{
+    const int day = dayNumberOr(today, localDayNumber());
+    std::vector<int> days;
+    double todayScore = 0.0;
+    bool scoredToday = false;
+    for (const QJsonValue& v : games_.value(QStringLiteral("daily")).toArray()) {
+        const QJsonObject entry = v.toObject();
+        const auto d = qp::parseIsoDate(entry.value(QStringLiteral("details")).toObject().value(QStringLiteral("date")).toString().toStdString());
+        if (!d)
+            continue;
+        days.push_back(*d);
+        if (*d == day && !scoredToday) {
+            todayScore = entry.value(QStringLiteral("score")).toDouble();
+            scoredToday = true;
+        }
+    }
+    const qp::StreakInfo streak = qp::computeStreak(days, day);
+    static const char* letters[] = {"S", "M", "T", "W", "T", "F", "S"};
+    QVariantList week;
+    for (int d = day - 6; d <= day; ++d)
+        week << QVariantMap{
+            {QStringLiteral("label"), QString::fromLatin1(letters[qp::weekday(d)])},
+            {QStringLiteral("date"), QString::fromStdString(qp::isoDate(d))},
+            {QStringLiteral("done"), std::find(days.begin(), days.end(), d) != days.end()},
+            {QStringLiteral("today"), d == day},
+        };
+    return {
+        {QStringLiteral("streak"), streak.current},
+        {QStringLiteral("bestStreak"), streak.best},
+        {QStringLiteral("days"), streak.days},
+        {QStringLiteral("doneToday"), streak.doneToday},
+        {QStringLiteral("todayScore"), todayScore},
+        {QStringLiteral("week"), week},
+    };
 }

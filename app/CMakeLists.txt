@@ -60,6 +60,8 @@ set(QUANTPREP_QML_FILES
     qml/OrderBookPage.qml
     qml/BookLadder.qml
     qml/FermiPage.qml
+    qml/DrillPlay.qml
+    qml/ReviewPage.qml
 )
 if(Qt6Multimedia_FOUND)
     list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
@@ -105,6 +107,11 @@ qt_add_qml_module(QuantPrep
         src/multitaskgame.h src/multitaskgame.cpp
         src/orderbookgame.h src/orderbookgame.cpp
         src/fermigame.h src/fermigame.cpp
+        src/dayclock.h
+        src/bookview.h src/bookview.cpp
+        src/drillrunner.h src/drillrunner.cpp
+        src/mistakedeck.h src/mistakedeck.cpp
+        src/reviewsession.h src/reviewsession.cpp
 )
 
 if(Qt6Multimedia_FOUND)
