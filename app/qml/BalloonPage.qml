@@ -112,8 +112,8 @@ Page {
                 Label {
                     Layout.fillWidth: true
                     text: "Each balloon is one of four colours at random. Every pump adds 1 point; "
-                          + "the colours differ only in how easily they pop. Every game draws new pop chances "
-                          + "between 10% and 50% per pump, for each colour separately."
+                          + "the colours differ only in how easily they pop. Every game, one colour pops 10-20% of "
+                          + "the time per pump, one 20-30%, one 30-40% and one 40-50%, shuffled between colours."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap

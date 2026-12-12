@@ -25,9 +25,11 @@ struct BalloonType {
 // here are placeholders: each game draws new ones (see BalloonRound::start).
 const std::vector<BalloonType>& standardBalloonTypes();
 
-// Every game, each colour's pop chance per pump is drawn from this range.
+// Every game, each colour's pop chance per pump falls in its own 10-point band within this range:
+// one colour in 10-20%, one in 20-30%, one in 30-40% and one in 40-50%, shuffled between colours.
 constexpr double kBalloonMinPopChance = 0.10;
 constexpr double kBalloonMaxPopChance = 0.50;
+constexpr int kBalloonBandWidth = 10; // percentage points
 
 // Expected points of a plan to pump `pumps` times then bank.
 double balloonExpectedValue(double popChance, int pointsPerPump, int pumps);
@@ -47,8 +49,8 @@ class BalloonRound {
 public:
     static constexpr int kBalloons = 10;
 
-    // Draws a pop chance between 10% and 50% for each colour, independently, so any colour can be
-    // the safest. With hidden odds they stay secret until the end and must be estimated from the
+    // Gives each colour a pop chance in a different band (10-20%, 20-30%, 30-40%, 40-50%), with the
+    // bands shuffled between colours, so any colour can be the safest. With hidden odds they stay secret until the end and must be estimated from the
     // pops seen along the way.
     void start(Random& rng, bool hiddenOdds);
 
