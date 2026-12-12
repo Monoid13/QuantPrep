@@ -133,6 +133,16 @@ if(Qt6Multimedia_FOUND)
     if(ANDROID AND COMMAND qt_add_android_permission)
         qt_add_android_permission(QuantPrep NAME android.permission.CAMERA)
     endif()
+    # iOS links plugins statically, and Qt's FFmpeg media backend needs FFmpeg libraries that the iOS
+    # Qt packages don't ship, so the link fails. Use Apple's AVFoundation backend there instead.
+    if(IOS)
+        if(TARGET Qt6::QFFmpegMediaPlugin)
+            qt_import_plugins(QuantPrep EXCLUDE Qt6::QFFmpegMediaPlugin)
+        endif()
+        if(TARGET Qt6::QDarwinMediaPlugin)
+            qt_import_plugins(QuantPrep INCLUDE Qt6::QDarwinMediaPlugin)
+        endif()
+    endif()
 endif()
 
 target_include_directories(QuantPrep PRIVATE src)
