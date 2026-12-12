@@ -103,12 +103,17 @@ Style centsStyle()
 void setChoices(Random& rng, BookQuestion& q, double answer, std::vector<double> mistakes, const Style& style)
 {
     const std::string a = style.label(answer);
+    // An answer exactly halfway between two labels (a VWAP of 196.4275 shown as 196.428) must not have the
+    // other rounding (196.427) among the wrong choices: both would be right.
+    const double nudge = 1e-7 * std::max(1.0, std::fabs(answer));
+    const std::string below = style.label(answer - nudge);
+    const std::string above = style.label(answer + nudge);
     std::vector<std::string> wrong;
     const auto tryAdd = [&](double v) {
         if (wrong.size() >= 4 || !std::isfinite(v) || v < style.lowest - 1e-9 || (style.accept && !style.accept(v)))
             return;
         const std::string s = style.label(v);
-        if (s == a || std::find(wrong.begin(), wrong.end(), s) != wrong.end())
+        if (s == a || s == below || s == above || std::find(wrong.begin(), wrong.end(), s) != wrong.end())
             return;
         wrong.push_back(s);
     };

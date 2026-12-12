@@ -317,7 +317,7 @@ ProbabilityQuestion exactQuestion(Random& rng, int kind)
             const int n = rng.uniformInt(4, 8);
             const int k = rng.uniformInt(1, n - 1);
             const double p = choose(n, k) / static_cast<double>(1LL << n);
-            return exactPercent("Flip " + n2s(n) + " fair coins. Chance of exactly " + n2s(k) + " heads?", p,
+            return exactPercent("Flip " + n2s(n) + " fair coins. Chance of exactly " + n2s(k) + (k == 1 ? " head?" : " heads?"), p,
                                 "C(" + n2s(n) + "," + n2s(k) + ") / 2^" + n2s(n) + " = " + fmt(choose(n, k), 0) + "/" + n2s(1LL << n) + " = " + pct(p), "Coins");
         }
         const int n = rng.uniformInt(3, 6);
@@ -330,13 +330,13 @@ ProbabilityQuestion exactQuestion(Random& rng, int kind)
         if (which == 0) {
             const int k = rng.uniformInt(2, 3);
             const double p = choose(13, k) / choose(52, k);
-            return exactPercent("Deal " + n2s(k) + " cards from a shuffled deck. Chance all are hearts?", p,
+            return exactPercent("Deal " + n2s(k) + " cards from a shuffled deck. Chance " + (k == 2 ? "both" : "all") + " are hearts?", p,
                                 "C(13," + n2s(k) + ") / C(52," + n2s(k) + ") = " + pct(p), "Cards");
         }
         if (which == 1) {
             const int k = rng.uniformInt(2, 4);
             const double p = choose(26, k) / choose(52, k);
-            return exactPercent("Deal " + n2s(k) + " cards from a shuffled deck. Chance all are red?", p,
+            return exactPercent("Deal " + n2s(k) + " cards from a shuffled deck. Chance " + (k == 2 ? "both" : "all") + " are red?", p,
                                 "C(26," + n2s(k) + ") / C(52," + n2s(k) + ") = " + pct(p), "Cards");
         }
         const int k = rng.uniformInt(2, 5);
@@ -395,7 +395,7 @@ ProbabilityQuestion exactQuestion(Random& rng, int kind)
             for (int b = 1; b <= 6; ++b)
                 total += which == 0 ? std::max(a, b) : which == 1 ? std::min(a, b) : which == 2 ? std::abs(a - b)
                          : which == 3 ? a * b : a * a + b * b;
-        static const std::vector<std::string> what = {"the higher face", "the lower face", "the difference between the faces",
+        static const std::vector<std::string> what = {"the higher face", "the lower face", "the higher face minus the lower face",
                                                       "the product of the faces", "the sum of the squares of the faces"};
         const double e = total / 36.0;
         return exactValue("Roll two fair dice. Expected value of " + what[static_cast<std::size_t>(which)] + "?", e,
