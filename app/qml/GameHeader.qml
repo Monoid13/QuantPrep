@@ -22,36 +22,56 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 12
 
-    RowLayout {
+    // The game's icon and blurb on a faint wash of its colour, fading out to the right.
+    Rectangle {
+        id: band
+        readonly property color wash: gameHeader.game ? gameHeader.game.tint : Theme.accent
         Layout.fillWidth: true
-        spacing: 14
-
-        AppIcon {
-            Layout.alignment: Qt.AlignTop
-            size: 52
-            glyph: gameHeader.game ? gameHeader.game.glyph : ""
-            tint: gameHeader.game ? gameHeader.game.tint : Theme.accent
+        implicitHeight: intro.implicitHeight + 28
+        radius: Theme.radiusLarge
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.tint(band.wash, 0.12) }
+            GradientStop { position: 1; color: Theme.tint(band.wash, 0.02) }
         }
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 4
-            Label {
-                Layout.fillWidth: true
-                visible: gameHeader.headline !== ""
-                text: gameHeader.headline
-                color: Theme.text
-                font.pixelSize: Theme.fontHeadline
-                font.bold: true
-                wrapMode: Text.WordWrap
+
+        RowLayout {
+            id: intro
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            spacing: 14
+
+            AppIcon {
+                Layout.alignment: Qt.AlignTop
+                size: 52
+                glyph: gameHeader.game ? gameHeader.game.glyph : ""
+                tint: gameHeader.game ? gameHeader.game.tint : Theme.accent
             }
-            Label {
+            ColumnLayout {
                 Layout.fillWidth: true
-                visible: gameHeader.description !== ""
-                text: gameHeader.description
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontBody
-                wrapMode: Text.WordWrap
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 4
+                Label {
+                    Layout.fillWidth: true
+                    visible: gameHeader.headline !== ""
+                    text: gameHeader.headline
+                    color: Theme.text
+                    font.pixelSize: Theme.fontHeadline
+                    font.bold: true
+                    font.letterSpacing: Theme.headingSpacing
+                    wrapMode: Text.WordWrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: gameHeader.description !== ""
+                    text: gameHeader.description
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontBody
+                    wrapMode: Text.WordWrap
+                }
             }
         }
     }

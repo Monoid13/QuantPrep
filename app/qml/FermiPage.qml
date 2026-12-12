@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Fermi Markets"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property string statsKey: "fermi"
     property bool newBest: false

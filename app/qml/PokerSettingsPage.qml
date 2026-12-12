@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Poker settings"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var s: PokerData.settings
     readonly property var lineups: PokerData.lineups()

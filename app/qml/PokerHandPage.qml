@@ -7,7 +7,7 @@ import QuantPrep
 Page {
     id: page
     property int handIndex: 0
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var h: PokerData.handRecord(handIndex)
     readonly property var gradeColors: [Theme.accent, Theme.accent, Theme.warning, Theme.orange, Theme.danger]

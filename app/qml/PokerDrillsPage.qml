@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Poker drills"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var stats: PokerData.revision >= 0 ? PokerData.summary().drills : ({})
     readonly property var glyphs: ({ preflop: "A♠", equity: "%", potodds: "÷", outs: "#", showdown: "♛" })

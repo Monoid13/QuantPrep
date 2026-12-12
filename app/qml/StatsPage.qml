@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Progress"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property bool hasZetamac: StatsStore.revision >= 0 && StatsStore.hasScores("zetamac")
 

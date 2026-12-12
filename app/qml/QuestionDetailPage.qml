@@ -9,7 +9,7 @@ import QuantPrep
 Page {
     id: page
     title: "Question"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property string questionId: ""
     property bool revealed: false

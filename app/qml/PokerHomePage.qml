@@ -7,7 +7,7 @@ import QuantPrep
 Page {
     id: page
     title: "Hold'em Lab"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var summary: PokerData.revision >= 0 ? PokerData.summary() : ({})
 

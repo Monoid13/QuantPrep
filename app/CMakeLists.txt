@@ -12,6 +12,7 @@ qt_add_executable(QuantPrep src/main.cpp)
 set(QUANTPREP_QML_FILES
     qml/Main.qml
     qml/Theme.qml
+    qml/PageBackground.qml
     qml/HomePage.qml
     qml/ZetamacPage.qml
     qml/QuestionBankPage.qml

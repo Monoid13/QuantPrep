@@ -7,7 +7,7 @@ import QuantPrep
 Page {
     id: page
     title: "Daily Workout"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property bool newBest: false
     property bool recorded: false

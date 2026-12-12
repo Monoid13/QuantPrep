@@ -7,7 +7,7 @@ import QuantPrep
 Page {
     id: page
     title: "Quick Estimates"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property bool newBest: false
     readonly property string statsKey: "estimates"

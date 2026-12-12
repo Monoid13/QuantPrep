@@ -8,7 +8,7 @@ import QuantPrep
 Page {
     id: page
     title: "Opening ranges"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property string position: ""
     readonly property var chart: PokerData.rangeChart(position)

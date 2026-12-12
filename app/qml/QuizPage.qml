@@ -9,7 +9,7 @@ Page {
     property string kind: "sequences"
     readonly property bool probability: kind === "probability"
     title: probability ? "Probability & EV" : "Number Sequences"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property bool newBest: false
     readonly property string statsKey: kind

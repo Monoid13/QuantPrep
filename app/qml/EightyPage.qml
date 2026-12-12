@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "80 in 8"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property bool newBest: false
     readonly property string statsKey: game.negativeMarking ? "eighty" : "eighty-nopenalty"

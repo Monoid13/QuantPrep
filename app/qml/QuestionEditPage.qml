@@ -10,7 +10,7 @@ Page {
     property string error: ""
 
     title: editing ? "Edit question" : "Add question"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     Component.onCompleted: {
         if (!editing)

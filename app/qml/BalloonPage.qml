@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Balloon Risk"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var balloonColors: [Theme.accent, Theme.blue, Theme.warning, Theme.danger]
     readonly property string statsKey: "balloons-hidden"
