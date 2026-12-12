@@ -13,6 +13,7 @@ Page {
 
     property bool newBest: false
     readonly property string statsKey: kind
+    readonly property bool inGame: game.running
 
     function handleBack() {
         if (game.running) {
@@ -74,17 +75,20 @@ Page {
         currentIndex: game.running ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: page.probability
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: page.kind
+                statsKey: page.statsKey
+                format: v => v.toFixed(0) + " / " + game.maxScore
+                description: page.probability
                       ? "12 probability and expected-value questions in 8 minutes. Half are Exact: the answer "
                         + "is clean, so give it to one decimal place. Half are Estimates: get close, no need to "
                         + "be precise. Full marks score 2, nearly right scores 1."
                       : "20 number sequences in 10 minutes. Find the next term. Rules range from second "
                         + "differences to interleaved sequences, recurrences and alternating operations."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
             }
 
             SectionCard {
@@ -104,28 +108,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-                RowLayout {
-                    spacing: 8
-                    visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                    StatTile {
-                        label: "Best"
-                        valueColor: Theme.accent
-                        value: StatsStore.revision >= 0 ? StatsStore.best(page.statsKey).toFixed(0) + " / " + game.maxScore : ""
-                    }
-                    StatTile {
-                        label: "Avg (last 10)"
-                        value: StatsStore.revision >= 0 ? StatsStore.average(page.statsKey, 10).toFixed(1) : ""
-                    }
-                    StatTile {
-                        label: "Played"
-                        value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                    }
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -151,27 +133,14 @@ Page {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 10
 
-                    TimerBar {
-                        Layout.fillWidth: true
+                    PlayHeader {
+                        progressText: "Q " + Math.min(game.index + 1, game.total) + " / " + game.total
+                                      + (game.topic !== "" ? "  ·  " + game.topic : "")
                         timeLeft: game.timeLeft
-                        total: game.durationSeconds
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Label {
-                            text: "Q " + Math.min(game.index + 1, game.total) + " / " + game.total
-                                  + (game.topic !== "" ? "  ·  " + game.topic : "")
-                            color: Theme.textMuted
-                        }
-                        Item { Layout.fillWidth: true }
-                        Label { text: "Score " + game.score; color: Theme.accent; font.bold: true }
-                        Button {
-                            flat: true
-                            text: "End"
-                            onClicked: game.stop()
-                        }
+                        timeTotal: game.durationSeconds
+                        scoreLabel: "Score"
+                        scoreText: game.score
+                        onEndClicked: game.stop()
                     }
 
                     // The previous answer, so mistakes are seen straight away.
@@ -256,13 +225,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: "Score out of " + game.maxScore
                 value: game.score
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, StatsStore.best(page.statsKey).toFixed(0))
+                caption: StatsStore.revision >= 0 ? "Best " + StatsStore.best(page.statsKey).toFixed(0) : ""
             }
 
             RowLayout {
@@ -321,16 +294,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.accent }] : []
                 }
-            }
-
-            AccentButton {
-                text: "Another set"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: game.reset()
             }
         }
     }

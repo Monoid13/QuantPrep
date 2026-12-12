@@ -10,6 +10,7 @@ Page {
 
     property bool newBest: false
     readonly property string statsKey: game.negativeMarking ? "eighty" : "eighty-nopenalty"
+    readonly property bool inGame: game.running
 
     function handleBack() {
         if (game.running) {
@@ -59,13 +60,34 @@ Page {
         currentIndex: game.running ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "80 multiple-choice mental-maths questions in 8 minutes, in the style of trading-firm "
-                      + "numerical tests. No calculator, no going back. Tap one of the five answers, or skip."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "eighty"
+                statsKey: page.statsKey
+                description: "80 multiple-choice mental-maths questions in 8 minutes, in the style of trading-firm "
+                             + "numerical tests. No calculator, no going back. Tap one of the five answers, or skip."
+            }
+
+            SectionCard {
+                title: "Options"
+                Switch {
+                    Layout.fillWidth: true
+                    text: "Negative marking"
+                    checked: game.negativeMarking
+                    onToggled: game.negativeMarking = checked
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: game.negativeMarking
+                          ? "Correct +1, wrong −1, skipped 0. Guessing costs you: skip what you can't do quickly."
+                          : "Correct +1, wrong and skipped 0."
+                    color: Theme.textMuted
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
+                }
             }
 
             SectionCard {
@@ -87,47 +109,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-            }
-
-            SectionCard {
-                title: "Scoring"
-                Switch {
-                    Layout.fillWidth: true
-                    text: "Negative marking (wrong answer −1)"
-                    checked: game.negativeMarking
-                    onToggled: game.negativeMarking = checked
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: game.negativeMarking
-                          ? "Correct +1, wrong −1, skipped 0. Guessing costs you: skip what you can't do quickly."
-                          : "Correct +1, wrong and skipped 0."
-                    color: Theme.textMuted
-                    font.pixelSize: 13
-                    wrapMode: Text.WordWrap
-                }
-                RowLayout {
-                    spacing: 8
-                    visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                    StatTile {
-                        label: "Best"
-                        valueColor: Theme.accent
-                        value: StatsStore.revision >= 0 ? StatsStore.best(page.statsKey).toFixed(0) : ""
-                    }
-                    StatTile {
-                        label: "Avg (last 10)"
-                        value: StatsStore.revision >= 0 ? StatsStore.average(page.statsKey, 10).toFixed(1) : ""
-                    }
-                    StatTile {
-                        label: "Played"
-                        value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                    }
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -153,28 +134,14 @@ Page {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 12
 
-                    TimerBar {
-                        Layout.fillWidth: true
+                    PlayHeader {
+                        progressText: "Q " + Math.min(game.index + 1, game.total) + " / " + game.total
                         timeLeft: game.timeLeft
-                        total: game.durationSeconds
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 14
-                        Label {
-                            text: "Q " + Math.min(game.index + 1, game.total) + " / " + game.total
-                            color: Theme.textMuted
-                        }
-                        Item { Layout.fillWidth: true }
+                        timeTotal: game.durationSeconds
+                        onEndClicked: game.stop()
                         Label { text: "✓ " + game.correct; color: Theme.accent; font.bold: true }
                         Label { text: "✕ " + game.wrong; color: Theme.danger; font.bold: true }
                         Label { text: "» " + game.skipped; color: Theme.textMuted; font.bold: true }
-                        Button {
-                            flat: true
-                            text: "End"
-                            onClicked: game.stop()
-                        }
                     }
 
                     // Pace: where you are against the 6-second-a-question schedule.
@@ -241,6 +208,7 @@ Page {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: 44
+                            focusPolicy: Qt.NoFocus
                             onPressed: game.choose(index) // on press: speed matters
                             background: Rectangle {
                                 radius: 12
@@ -280,6 +248,7 @@ Page {
                         implicitHeight: 44
                         outlined: true
                         font.pixelSize: 15
+                        focusPolicy: Qt.NoFocus
                         text: "Skip"
                         onClicked: game.skip()
                     }
@@ -288,13 +257,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: game.negativeMarking ? "Score (negative marking)" : "Score"
                 value: game.score
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, StatsStore.best(page.statsKey).toFixed(0))
+                caption: StatsStore.revision >= 0 ? "Best " + StatsStore.best(page.statsKey).toFixed(0) : ""
             }
 
             RowLayout {
@@ -379,16 +352,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.accent }] : []
                 }
-            }
-
-            AccentButton {
-                text: "Try another paper"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: game.reset()
             }
         }
     }

@@ -14,6 +14,7 @@ Page {
     property real ask: 0
     property bool showFair: false
     readonly property real width_: ask - bid
+    readonly property bool inGame: market.running
 
     function handleBack() {
         if (market.running) {
@@ -70,14 +71,27 @@ Page {
         currentIndex: market.running ? 1 : market.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "Make a market on a hidden total, like the trading-interview game. Each round you quote a "
-                      + "bid (where you buy) and an ask (where you sell). Then traders hit you, and one more item "
-                      + "is revealed. At the end your position settles at the true total."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "market"
+                statsKey: "market"
+                format: page.money
+                formatAverage: page.money
+                description: "Make a market on a hidden total, like the trading-interview game. Each round you quote a "
+                             + "bid (where you buy) and an ask (where you sell). Then traders hit you, and one more item "
+                             + "is revealed. At the end your position settles at the true total."
+            }
+            SectionCard {
+                title: "Options"
+                Switch {
+                    Layout.fillWidth: true
+                    text: "Show fair value while playing"
+                    checked: page.showFair
+                    onToggled: page.showFair = checked
+                }
             }
             SectionCard {
                 title: "Who you trade with"
@@ -100,36 +114,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-            }
-            SectionCard {
-                title: "Practice aid"
-                Switch {
-                    Layout.fillWidth: true
-                    text: "Show fair value while playing"
-                    checked: page.showFair
-                    onToggled: page.showFair = checked
-                }
-                RowLayout {
-                    spacing: 8
-                    visible: StatsStore.revision >= 0 && StatsStore.hasScores("market")
-                    StatTile {
-                        label: "Best P&L"
-                        valueColor: Theme.accent
-                        value: StatsStore.revision >= 0 ? page.money(StatsStore.best("market")) : ""
-                    }
-                    StatTile {
-                        label: "Avg (last 10)"
-                        value: StatsStore.revision >= 0 ? page.money(StatsStore.average("market", 10)) : ""
-                    }
-                    StatTile {
-                        label: "Played"
-                        value: StatsStore.revision >= 0 ? StatsStore.plays("market") : ""
-                    }
-                }
-            }
-            AccentButton {
-                text: "Deal a market"
-                onClicked: page.begin()
             }
         }
 
@@ -164,12 +148,12 @@ Page {
                         width: 40
                         height: market.cards ? 54 : 40
                         radius: market.cards ? 6 : 8
-                        color: shown ? (market.cards ? "#F4F1EA" : Theme.text) : Theme.surfaceHigh
+                        color: shown ? (market.cards ? Theme.paper : Theme.text) : Theme.surfaceHigh
                         border.color: shown ? "transparent" : Theme.border
                         Label {
                             anchors.centerIn: parent
                             text: parent.shown ? market.revealed[parent.index] : "?"
-                            color: parent.shown ? "#10141C" : Theme.textMuted
+                            color: parent.shown ? Theme.highlightInk : Theme.textMuted
                             font.pixelSize: 18
                             font.bold: true
                         }
@@ -256,6 +240,7 @@ Page {
                             implicitWidth: 40
                             implicitHeight: 44
                             outlined: true
+                            focusPolicy: Qt.NoFocus
                             text: (modelData > 0 ? "+" : "−") + page.price(Math.abs(modelData))
                             font.pixelSize: 14
                             onClicked: page.shift(modelData)
@@ -269,6 +254,7 @@ Page {
                         implicitHeight: 44
                         outlined: true
                         text: "Tighter"
+                        focusPolicy: Qt.NoFocus
                         font.pixelSize: 14
                         enabled: page.width_ > market.tick + 1e-9
                         onClicked: page.widen(-market.tick)
@@ -277,6 +263,7 @@ Page {
                         implicitHeight: 44
                         outlined: true
                         text: "Wider"
+                        focusPolicy: Qt.NoFocus
                         font.pixelSize: 14
                         enabled: page.width_ < market.maxWidth - 1e-9
                         onClicked: page.widen(market.tick)
@@ -284,21 +271,26 @@ Page {
                 }
                 AccentButton {
                     text: "Quote " + page.price(page.bid) + " @ " + page.price(page.ask)
+                    focusPolicy: Qt.NoFocus
                     onClicked: market.quote(page.bid, page.ask)
                 }
             }
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: market.reset()
+
             ResultHeader {
                 label: "P&L · " + market.title
                 value: page.money(market.finalPnl)
                 valueColor: market.finalPnl >= 0 ? Theme.accent : Theme.danger
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "True total " + market.trueValue + "  ·  final position "
-                                        + (market.position > 0 ? "+" : "") + market.position
+                caption: "True total " + market.trueValue + "  ·  final position "
+                         + (market.position > 0 ? "+" : "") + market.position
             }
 
             SectionCard {
@@ -365,16 +357,6 @@ Page {
                     referenceValue: 0
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("market", 30), color: Theme.accent }] : []
                 }
-            }
-
-            AccentButton {
-                text: "New market"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: market.reset()
             }
         }
     }

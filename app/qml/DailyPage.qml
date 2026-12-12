@@ -11,6 +11,7 @@ Page {
 
     property bool newBest: false
     property bool recorded: false
+    readonly property bool inGame: workout.running
     readonly property var daily: StatsStore.revision >= 0 ? StatsStore.dailySummary(StatsStore.today) : ({})
 
     function handleBack() {
@@ -84,12 +85,18 @@ Page {
         currentIndex: workout.running || (workout.finished && play.revealing) ? 1 : workout.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: page.longDate(StatsStore.today)
-                font.pixelSize: 22
-                font.bold: true
+        ActionScaffold {
+            // Short labels: both have to fit side by side on a 360 px phone. A replay is marked as not scored
+            // on its results.
+            primaryText: page.daily.doneToday ? "Replay" : "Start workout"
+            secondaryText: "Practice workout"
+            onPrimaryClicked: page.startDaily()
+            onSecondaryClicked: page.startPractice()
+
+            GameHeader {
+                gameKey: "daily"
+                headline: page.longDate(StatsStore.today)
+                description: "The same 30 questions for everyone today; a new workout at midnight."
             }
 
             RowLayout {
@@ -152,20 +159,14 @@ Page {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "The same 30 questions for everyone today. A new workout at midnight. No clock: take "
-                          + "your time. A right answer scores 1, a close estimate ½. Wrong answers show the "
-                          + "working and go to Review Mistakes."
+                    text: "No clock: take your time. A right answer scores 1, a close estimate ½. Wrong answers "
+                          + "show the working and go to Review Mistakes."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
             }
 
-            AccentButton {
-                visible: !page.daily.doneToday
-                text: "Start today's workout"
-                onClicked: page.startDaily()
-            }
             Label {
                 Layout.fillWidth: true
                 visible: !page.daily.doneToday && page.daily.streak > 0
@@ -190,16 +191,14 @@ Page {
                     font.bold: true
                 }
             }
-            AccentButton {
+            Label {
+                Layout.fillWidth: true
                 visible: page.daily.doneToday
-                outlined: true
-                text: "Replay (not scored)"
-                onClicked: page.startDaily()
-            }
-            AccentButton {
-                outlined: true
-                text: "Random practice workout"
-                onClicked: page.startPractice()
+                horizontalAlignment: Text.AlignHCenter
+                text: "Replays aren't scored. Come back tomorrow for a new workout."
+                color: Theme.textMuted
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
             }
         }
 
@@ -215,14 +214,19 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Practice workout"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.startPractice()
+            onSecondaryClicked: workout.reset()
+
             ResultHeader {
                 label: workout.mode === "practice" ? "Practice workout" : "Daily workout · " + page.longDate(workout.date)
                 value: page.formatScore(workout.score) + " / " + workout.total
                 highlight: page.recorded && page.newBest && StatsStore.plays("daily") > 1
+                badge: highlight ? "★ New best" : ""
                 caption: workout.mode === "practice" ? "Practice: not scored"
                          : !page.recorded ? "Replay: not scored"
-                         : highlight ? "New best!"
                          : "Day streak: " + page.daily.streak
             }
 
@@ -272,8 +276,8 @@ Page {
                 readonly property int saved: MistakeDeck.collecting ? workout.wrong : 0
                 visible: saved > 0
                 text: saved + (saved === 1 ? " mistake saved" : " mistakes saved") + ": Review later"
-                outlined: true
-                outlineTextColor: Theme.warning
+                variant: "tonal"
+                fill: Theme.warning
                 font.pixelSize: 15
                 onClicked: page.StackView.view.push(Qt.resolvedUrl("ReviewPage.qml"))
             }
@@ -337,16 +341,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("daily", 30), color: Theme.accent }] : []
                 }
-            }
-
-            AccentButton {
-                text: "Random practice workout"
-                onClicked: page.startPractice()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: workout.reset()
             }
         }
     }

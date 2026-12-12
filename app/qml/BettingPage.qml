@@ -14,6 +14,7 @@ Page {
     // Stake for the current offer, in percent of the bankroll.
     property int stake: 0
     property real clockLeft: shotSeconds
+    readonly property bool inGame: game.running
 
     // After each round the outcome stays on screen briefly and input is locked.
     property string outcomeText: ""
@@ -140,14 +141,28 @@ Page {
         currentIndex: game.running || (game.finished && page.cooling) ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "You start with $1,000 and get 20 offers. Each is a gamble: work out the chance it wins, "
-                      + "compare it with the payout, and choose how much of your bankroll to stake (up to half), "
-                      + "or pass. Some offers are good bets, some are bad ones."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "betting"
+                statsKey: page.statsKey
+                format: page.score
+                formatAverage: page.score
+                description: "You start with $1,000 and get 20 offers. Each is a gamble: work out the chance it wins, "
+                             + "compare it with the payout, and choose how much of your bankroll to stake (up to half), "
+                             + "or pass. Some offers are good bets, some are bad ones."
+            }
+
+            SectionCard {
+                title: "Options"
+                Switch {
+                    Layout.fillWidth: true
+                    text: "20-second clock per offer"
+                    checked: game.shotClock
+                    onToggled: game.shotClock = checked
+                }
             }
 
             SectionCard {
@@ -170,35 +185,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-                Switch {
-                    Layout.fillWidth: true
-                    text: "20-second clock per offer"
-                    checked: game.shotClock
-                    onToggled: game.shotClock = checked
-                }
-            }
-
-            RowLayout {
-                spacing: 8
-                visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                StatTile {
-                    label: "Best"
-                    valueColor: Theme.accent
-                    value: StatsStore.revision >= 0 ? page.score(StatsStore.best(page.statsKey)) : ""
-                }
-                StatTile {
-                    label: "Avg (last 10)"
-                    value: StatsStore.revision >= 0 ? page.score(StatsStore.average(page.statsKey, 10)) : ""
-                }
-                StatTile {
-                    label: "Played"
-                    value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -318,6 +304,7 @@ Page {
                     to: game.maxPercent
                     stepSize: 1
                     snapMode: Slider.SnapAlways
+                    focusPolicy: Qt.NoFocus
                     value: page.stake
                     enabled: !page.cooling
                     onMoved: page.setStake(Math.round(value))
@@ -333,6 +320,7 @@ Page {
                             required property int modelData
                             Layout.fillWidth: true
                             implicitHeight: 38
+                            focusPolicy: Qt.NoFocus
                             enabled: !page.cooling
                             onClicked: page.setStake(modelData)
                             background: Rectangle {
@@ -362,6 +350,7 @@ Page {
                         outlined: true
                         text: "Pass"
                         font.pixelSize: 18
+                        focusPolicy: Qt.NoFocus
                         enabled: game.running && !page.cooling
                         onClicked: page.pass()
                     }
@@ -370,6 +359,7 @@ Page {
                         implicitHeight: 58
                         text: page.stake > 0 ? "Bet " + page.money(game.bankroll * page.stake / 100) : "Bet"
                         font.pixelSize: 18
+                        focusPolicy: Qt.NoFocus
                         enabled: game.running && !page.cooling && page.stake > 0
                         onClicked: page.placeBet()
                     }
@@ -378,14 +368,18 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: "Kelly efficiency"
                 value: page.score(game.efficiency)
                 valueColor: game.efficiency >= 0 ? Theme.accent : Theme.danger
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, page.score(StatsStore.best(page.statsKey)))
+                caption: StatsStore.revision >= 0 ? "Best " + page.score(StatsStore.best(page.statsKey)) : ""
             }
 
             RowLayout {
@@ -498,16 +492,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.accent }] : []
                 }
-            }
-
-            AccentButton {
-                text: "Play again"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: game.reset()
             }
         }
     }

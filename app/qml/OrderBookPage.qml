@@ -12,6 +12,7 @@ Page {
     readonly property string statsKey: "orderbook"
     // After a wrong answer the question stays up with the right answer in green, and input is locked briefly.
     readonly property bool reviewing: cooldown.running
+    readonly property bool inGame: game.running
 
     function handleBack() {
         if (game.running) {
@@ -81,15 +82,18 @@ Page {
         currentIndex: game.running || (game.finished && page.reviewing) ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "20 questions in 10 minutes on reading an order book, the way a trader sees it: a depth "
-                      + "ladder of bids and asks, the orders that arrive and the trades they print. They start with "
-                      + "the spread and the mid and get harder: sweeps, microprice and queue position, then order "
-                      + "sequences, slippage and the tape. Tap one of the five answers, or skip. No going back."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "orderbook"
+                statsKey: page.statsKey
+                format: v => v.toFixed(0) + " / " + game.total
+                description: "20 questions in 10 minutes on reading an order book, the way a trader sees it: a depth "
+                             + "ladder of bids and asks, the orders that arrive and the trades they print. They start with "
+                             + "the spread and the mid and get harder: sweeps, microprice and queue position, then order "
+                             + "sequences, slippage and the tape. Tap one of the five answers, or skip. No going back."
             }
 
             SectionCard {
@@ -126,28 +130,6 @@ Page {
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
-                RowLayout {
-                    spacing: 8
-                    visible: StatsStore.revision >= 0 && StatsStore.hasScores(page.statsKey)
-                    StatTile {
-                        label: "Best"
-                        valueColor: Theme.accent
-                        value: StatsStore.revision >= 0 ? StatsStore.best(page.statsKey).toFixed(0) + " / " + game.total : ""
-                    }
-                    StatTile {
-                        label: "Avg (last 10)"
-                        value: StatsStore.revision >= 0 ? StatsStore.average(page.statsKey, 10).toFixed(1) : ""
-                    }
-                    StatTile {
-                        label: "Played"
-                        value: StatsStore.revision >= 0 ? StatsStore.plays(page.statsKey) : ""
-                    }
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
             }
         }
 
@@ -178,42 +160,16 @@ Page {
                     spacing: play.compact ? 6 : 10
 
                     // Progress, clock and score on one line, with a thin bar for the time left.
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Label {
-                            text: "Q " + Math.min(game.index + (page.reviewing ? 0 : 1), game.total) + " / " + game.total
-                            color: Theme.textMuted
-                        }
-                        Label {
-                            text: Theme.clock(game.timeLeft)
-                            color: game.timeLeft <= 30 ? Theme.danger : Theme.text
-                            font.bold: true
-                        }
-                        Item { Layout.fillWidth: true }
+                    PlayHeader {
+                        spacing: 4
+                        progressText: "Q " + Math.min(game.index + (page.reviewing ? 0 : 1), game.total) + " / " + game.total
+                        timeLeft: game.timeLeft
+                        timeTotal: game.durationSeconds
+                        endEnabled: game.running
+                        onEndClicked: game.stop()
                         Label { text: "✓ " + game.correct; color: Theme.accent; font.bold: true }
                         Label { text: "✕ " + game.wrong; color: Theme.danger; font.bold: true }
                         Label { text: "» " + game.skipped; color: Theme.textMuted; font.bold: true }
-                        Button {
-                            flat: true
-                            text: "End"
-                            implicitHeight: 36
-                            topInset: 0
-                            bottomInset: 0
-                            onClicked: game.stop()
-                        }
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 4
-                        radius: 2
-                        color: Theme.surfaceHigh
-                        Rectangle {
-                            width: parent.width * Math.max(0, Math.min(1, game.timeLeft / Math.max(1, game.durationSeconds)))
-                            height: parent.height
-                            radius: 2
-                            color: game.timeLeft <= 30 ? Theme.danger : Theme.accent
-                        }
                     }
 
                     BookLadder {
@@ -296,6 +252,7 @@ Page {
                             Layout.fillHeight: true
                             Layout.preferredWidth: 1
                             Layout.minimumHeight: 44
+                            focusPolicy: Qt.NoFocus
                             onPressed: page.choose(index) // on press: speed matters
                             background: Rectangle {
                                 radius: 12
@@ -343,7 +300,10 @@ Page {
                         Layout.preferredWidth: 1
                         Layout.minimumHeight: 44
                         outlined: true
+                        // Matches the choice buttons beside it.
+                        cornerRadius: 12
                         font.pixelSize: 15
+                        focusPolicy: Qt.NoFocus
                         text: "Skip"
                         enabled: !page.reviewing
                         onClicked: page.skip()
@@ -353,13 +313,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: "Score out of " + game.total
                 value: game.score
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, StatsStore.best(page.statsKey).toFixed(0))
+                caption: StatsStore.revision >= 0 ? "Best " + StatsStore.best(page.statsKey).toFixed(0) : ""
             }
 
             RowLayout {
@@ -475,16 +439,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(page.statsKey, 30), color: Theme.orange }] : []
                 }
-            }
-
-            AccentButton {
-                text: "New paper"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Back to set-up"
-                onClicked: game.reset()
             }
         }
     }

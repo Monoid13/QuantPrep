@@ -9,6 +9,7 @@ Page {
     background: Rectangle { color: Theme.background }
 
     property bool newBest: false
+    readonly property bool inGame: game.running
     readonly property var durations: [30, 60, 120, 180, 300, 600]
 
     function handleBack() {
@@ -52,13 +53,24 @@ Page {
         currentIndex: game.running ? 1 : game.finished ? 2 : 0
 
         // ---- Set-up ----
-        PageColumn {
-            Label {
-                Layout.fillWidth: true
-                text: "Answer as many problems as you can before time runs out. "
-                      + "There is no enter key: the next problem appears as soon as you type the right answer."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
+        ActionScaffold {
+            primaryText: "Start"
+            onPrimaryClicked: page.begin()
+
+            GameHeader {
+                gameKey: "zetamac"
+                statsKey: "zetamac"
+                description: "Answer as many problems as you can before time runs out. "
+                             + "There is no enter key: the next problem appears as soon as you type the right answer."
+            }
+
+            SectionCard {
+                title: "Duration"
+                ChoiceChips {
+                    model: ["30 s", "1 min", "2 min", "3 min", "5 min", "10 min"]
+                    currentIndex: Math.max(0, page.durations.indexOf(game.durationSeconds))
+                    onActivated: (index) => game.durationSeconds = page.durations[index]
+                }
             }
 
             SectionCard {
@@ -114,40 +126,19 @@ Page {
                 }
             }
 
-            SectionCard {
-                title: "Duration"
-                ComboBox {
-                    Layout.fillWidth: true
-                    model: page.durations.map(s => s < 60 ? s + " seconds" : (s / 60) + (s === 60 ? " minute" : " minutes"))
-                    currentIndex: Math.max(0, page.durations.indexOf(game.durationSeconds))
-                    onActivated: (index) => game.durationSeconds = page.durations[index]
-                }
-            }
-
-            AccentButton {
-                text: "Start"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                visible: !game.usingDefaults
-                outlined: true
-                text: "Restore standard settings"
-                onClicked: game.restoreDefaults()
-            }
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 color: Theme.textMuted
-                text: {
-                    // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
-                    if (StatsStore.revision < 0)
-                        return ""
-                    return StatsStore.hasScores("zetamac")
-                           ? "Personal best " + StatsStore.best("zetamac") + "  ·  "
-                             + StatsStore.plays("zetamac") + " games played"
-                           : "Standard settings match the original game: 120 s, (2–100) + (2–100), (2–12) × (2–100)."
-                }
+                font.pixelSize: Theme.fontBodySmall
+                text: "Standard settings match the original game: 120 s, (2–100) + (2–100), (2–12) × (2–100)."
                 wrapMode: Text.WordWrap
+            }
+            AccentButton {
+                visible: !game.usingDefaults
+                variant: "tonal"
+                text: "Restore standard settings"
+                onClicked: game.restoreDefaults()
             }
         }
 
@@ -175,22 +166,12 @@ Page {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 12
 
-                    TimerBar {
-                        Layout.fillWidth: true
+                    PlayHeader {
                         timeLeft: game.timeLeft
-                        total: game.durationSeconds
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Label { text: "Score"; color: Theme.textMuted }
-                        Label { text: game.score; font.pixelSize: 22; font.bold: true; color: Theme.accent }
-                        Item { Layout.fillWidth: true }
-                        Button {
-                            flat: true
-                            text: "End"
-                            onClicked: game.stop()
-                        }
+                        timeTotal: game.durationSeconds
+                        scoreLabel: "Score"
+                        scoreText: game.score
+                        onEndClicked: game.stop()
                     }
 
                     Item {
@@ -249,13 +230,17 @@ Page {
         }
 
         // ---- Results ----
-        PageColumn {
+        ActionScaffold {
+            primaryText: "Play again"
+            secondaryText: "Back to set-up"
+            onPrimaryClicked: page.begin()
+            onSecondaryClicked: game.reset()
+
             ResultHeader {
                 label: "Score"
                 value: game.score
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : (game.usingDefaults ? "Standard settings" : "Custom settings")
+                caption: game.usingDefaults ? "Standard settings" : "Custom settings"
             }
 
             RowLayout {
@@ -336,16 +321,6 @@ Page {
                     Layout.fillWidth: true
                     series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("zetamac", 30), color: Theme.accent }] : []
                 }
-            }
-
-            AccentButton {
-                text: "Play again"
-                onClicked: page.begin()
-            }
-            AccentButton {
-                outlined: true
-                text: "Settings"
-                onClicked: game.reset()
             }
         }
     }

@@ -137,43 +137,17 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             spacing: drill.compact ? 6 : 10
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-                Label {
-                    Layout.fillWidth: true
-                    text: drill.heading
-                    color: Theme.textMuted
-                    font.pixelSize: 13
-                    elide: Text.ElideRight
-                }
+            PlayHeader {
+                spacing: 4
+                progressText: drill.heading
+                progress: drill.runner.total > 0 ? drill.runner.index / drill.runner.total : 0
+                endEnabled: drill.runner.running
+                onEndClicked: drill.runner.stop()
                 Label {
                     visible: drill.scoreText !== ""
                     text: drill.scoreText
                     color: Theme.accent
                     font.bold: true
-                }
-                Button {
-                    flat: true
-                    text: "End"
-                    implicitHeight: 36
-                    topInset: 0
-                    bottomInset: 0
-                    focusPolicy: Qt.NoFocus
-                    enabled: drill.runner.running
-                    onClicked: drill.runner.stop()
-                }
-            }
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 4
-                radius: 2
-                color: Theme.surfaceHigh
-                Rectangle {
-                    width: parent.width * (drill.runner.total > 0 ? drill.runner.index / drill.runner.total : 0)
-                    height: parent.height
-                    radius: 2
-                    color: Theme.accent
                 }
             }
 
