@@ -50,7 +50,7 @@ QtObject {
         { key: "fermi", name: "Fermi Markets", glyph: "10ⁿ", tint: Theme.blue, section: "TRADING",
           tag: "ESTIMATE", page: "FermiPage", keywords: "estimate range order of magnitude",
           statsKeys: ["fermi"],
-          subtitle: "Make a market on ten unknowns, from 2³⁷ to the distance to the Moon. Quote an honest 80% "
+          subtitle: "Make a market on ten unknowns, from 2³⁷ to the distance to the Moon. Quote an honest 70% "
                     + "range: tight and right scores best." },
         { key: "orderbook", name: "Order Book", glyph: "▤", tint: Theme.orange, section: "TRADING", tag: "BOOK",
           page: "OrderBookPage", keywords: "depth ladder tape microprice queue",

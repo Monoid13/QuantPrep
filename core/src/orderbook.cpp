@@ -6,6 +6,8 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <set>
+#include <utility>
 
 namespace qp {
 
@@ -67,6 +69,7 @@ struct Style {
     std::function<std::string(double)> label;
     double step = 1.0;                                     // padding when the named mistakes run out
     double lowest = -std::numeric_limits<double>::infinity(); // smallest value allowed as a choice
+    std::function<bool(double)> accept;                      // when set, choices must pass it (stay on a grid)
 };
 
 Style priceStyle(int decimals = 2)
@@ -102,7 +105,7 @@ void setChoices(Random& rng, BookQuestion& q, double answer, std::vector<double>
     const std::string a = style.label(answer);
     std::vector<std::string> wrong;
     const auto tryAdd = [&](double v) {
-        if (wrong.size() >= 4 || !std::isfinite(v) || v < style.lowest - 1e-9)
+        if (wrong.size() >= 4 || !std::isfinite(v) || v < style.lowest - 1e-9 || (style.accept && !style.accept(v)))
             return;
         const std::string s = style.label(v);
         if (s == a || std::find(wrong.begin(), wrong.end(), s) != wrong.end())
@@ -122,6 +125,41 @@ void setChoices(Random& rng, BookQuestion& q, double answer, std::vector<double>
     q.choices.push_back(a);
     rng.shuffle(q.choices.begin(), q.choices.end());
     q.correct = static_cast<int>(std::find(q.choices.begin(), q.choices.end(), a) - q.choices.begin());
+}
+
+// Fixed decimals with a suffix ("2.5¢", "1.3 bp"), optionally signed.
+Style fixedStyle(int decimals, const std::string& suffix, double step, double lowest, bool sign = false)
+{
+    Style s;
+    s.label = [decimals, suffix, sign](double v) {
+        const double scale = std::pow(10.0, decimals);
+        const long long r = std::llround(v * scale);
+        const long long a = std::llabs(r);
+        std::string digits = std::to_string(a / static_cast<long long>(scale));
+        if (decimals > 0) {
+            std::string frac = std::to_string(a % static_cast<long long>(scale));
+            while (static_cast<int>(frac.size()) < decimals)
+                frac = "0" + frac;
+            digits += "." + frac;
+        }
+        return (r < 0 ? kMinus : sign && r > 0 ? std::string("+") : std::string()) + digits + suffix;
+    };
+    s.step = step;
+    s.lowest = lowest;
+    return s;
+}
+
+// A mid price: to the cent, or to the half cent with three decimals; choices stay on the same grid.
+Style midStyle(double answer)
+{
+    const bool half = std::abs(answer - std::round(answer)) > 1e-9;
+    Style s = priceStyle(half ? 3 : 2);
+    s.step = half ? 0.5 : 1.0;
+    s.accept = [half](double v) {
+        const double twice = v * 2;
+        return std::abs(twice - std::round(twice)) < 1e-9 && (half || std::abs(v - std::round(v)) < 1e-9);
+    };
+    return s;
 }
 
 // ---- Books ----
@@ -186,7 +224,7 @@ void rest(OrderBook& book, Side side, int price, int quantity)
 
 // ---- Questions about the top of the book ----
 
-enum class Quantity { BestBid, BestAsk, Spread, BidSize, AskSize };
+enum class Quantity { BestBid, BestAsk, Spread, BidSize, AskSize, Mid };
 
 Quantity bestOf(Side side)
 {
@@ -211,6 +249,8 @@ std::optional<double> value(const OrderBook& book, Quantity q)
         return book.bids.empty() ? std::nullopt : std::optional<double>(book.bids.front().size);
     case Quantity::AskSize:
         return book.asks.empty() ? std::nullopt : std::optional<double>(book.asks.front().size);
+    case Quantity::Mid:
+        return book.bids.empty() || book.asks.empty() ? std::nullopt : std::optional<double>(book.mid());
     }
     return std::nullopt;
 }
@@ -223,6 +263,7 @@ std::string quantityQuestion(Quantity q)
     case Quantity::Spread: return "the spread (in cents)";
     case Quantity::BidSize: return "the size at the best bid";
     case Quantity::AskSize: return "the size at the best ask";
+    case Quantity::Mid: return "the mid price";
     }
     return "";
 }
@@ -233,6 +274,7 @@ Style quantityStyle(Quantity q)
     case Quantity::BestBid:
     case Quantity::BestAsk: return priceStyle();
     case Quantity::Spread: return centsStyle();
+    case Quantity::Mid: return priceStyle(3);
     default: {
         Style s = lotStyle();
         s.lowest = 100;
@@ -243,7 +285,12 @@ Style quantityStyle(Quantity q)
 
 double tickOf(Quantity q)
 {
-    return q == Quantity::BidSize || q == Quantity::AskSize ? 100.0 : 1.0;
+    return q == Quantity::BidSize || q == Quantity::AskSize ? 100.0 : q == Quantity::Mid ? 0.5 : 1.0;
+}
+
+Style styleFor(Quantity q, double answer)
+{
+    return q == Quantity::Mid ? midStyle(answer) : quantityStyle(q);
 }
 
 // "best bid 25.41 × 300, best ask 25.43 × 200, spread 2¢"
@@ -447,7 +494,7 @@ BookQuestion base(BookCategory category)
     return q;
 }
 
-BookQuestion spreadMid(Random& rng)
+BookQuestion spreadMid(Random& rng, int variant)
 {
     BookQuestion q = base(BookCategory::SpreadMid);
     q.book = randomBook(rng, 1);
@@ -456,7 +503,7 @@ BookQuestion spreadMid(Random& rng)
     const std::string sides = "The best bid is the highest price a buyer is showing: " + price(bid) + " for "
                               + withCommas(b.bids[0].size) + " lots. The best ask is the lowest price a seller is showing: "
                               + price(ask) + " for " + withCommas(b.asks[0].size) + " lots.";
-    switch (rng.uniformInt(0, 3)) {
+    switch (variant) {
     case 0:
         q.text = "What is the best bid?";
         q.explanation = sides;
@@ -473,7 +520,7 @@ BookQuestion spreadMid(Random& rng)
                         + std::to_string(s) + kCent + ".";
         setChoices(rng, q, s, {double(s + 1), double(s - 1), double(2 * s), double(b.asks[1].price - b.bids[1].price)}, centsStyle());
         break;
-    default: {
+    case 3: {
         const int decimals = s % 2 == 0 ? 2 : 3;
         const double mid = b.mid();
         q.text = "What is the mid price?";
@@ -481,15 +528,63 @@ BookQuestion spreadMid(Random& rng)
         setChoices(rng, q, mid,
                    {mid + 1, mid - 1, (b.bids[1].price + b.asks[1].price) / 2.0, double(bid), double(ask), mid + 0.5, mid - 0.5},
                    priceStyle(decimals));
+        break;
+    }
+    case 4: { // the second-best price
+        const bool bids = rng.chance(0.5);
+        const std::vector<BookLevel>& levels = bids ? b.bids : b.asks;
+        const std::string name = bids ? "bid" : "ask";
+        q.text = "What is the second-best " + name + " price?";
+        q.explanation = std::string(bids ? "Bids are best at the top, highest first: " : "Asks are best at the bottom, lowest first: ")
+                        + price(levels[0].price) + ", then " + price(levels[1].price) + ".";
+        const int dir = bids ? -1 : 1;
+        setChoices(rng, q, levels[1].price,
+                   {double(levels[0].price), double(levels[2].price), double(levels[1].price + dir), double(levels[1].price - dir),
+                    double((bids ? b.asks : b.bids)[1].price)},
+                   priceStyle());
+        break;
+    }
+    case 5: { // depth of the top three levels
+        const bool bids = rng.chance(0.5);
+        const std::vector<BookLevel>& levels = bids ? b.bids : b.asks;
+        const std::vector<BookLevel>& others = bids ? b.asks : b.bids;
+        const int three = levels[0].size + levels[1].size + levels[2].size;
+        q.text = std::string("How many lots are ") + (bids ? "bid" : "offered") + " at the best three price levels?";
+        q.explanation = withCommas(levels[0].size) + " + " + withCommas(levels[1].size) + " + " + withCommas(levels[2].size) + " = "
+                        + withCommas(three) + " lots.";
+        setChoices(rng, q, three,
+                   {double(levels[0].size + levels[1].size), double(three + levels[3].size),
+                    double(others[0].size + others[1].size + others[2].size), double(three + 100), double(three - 100)},
+                   lotStyle());
+        break;
+    }
+    case 6: { // what the best ask level is worth
+        const double notional = static_cast<double>(ask) * b.asks[0].size;
+        q.text = "What is the best ask level worth, price " + kTimes + " size, in dollars?";
+        q.explanation = price(ask) + " " + kTimes + " " + withCommas(b.asks[0].size) + " = " + money(notional) + ".";
+        Style st;
+        st.label = [](double v) { return money(v); };
+        st.step = 100.0 * b.asks[0].size / 100;
+        st.lowest = 1;
+        setChoices(rng, q, notional,
+                   {notional * 100, notional / 100, static_cast<double>(bid) * b.bids[0].size, static_cast<double>(ask) * b.asks[1].size,
+                    static_cast<double>(b.asks[1].price) * b.asks[0].size},
+                   st);
+        break;
+    }
+    default: { // half the spread
+        q.text = "What is the half-spread, in cents?";
+        q.explanation = sides + " Half of the " + std::to_string(s) + kCent + " spread is " + fixedStyle(1, kCent, 0.5, 0).label(s / 2.0)
+                        + ": what you pay over the mid to buy at the ask.";
+        setChoices(rng, q, s / 2.0, {double(s), s / 2.0 + 0.5, s / 2.0 - 0.5, 2.0 * s, s / 4.0}, fixedStyle(1, kCent, 0.5, 0.5));
     }
     }
     return q;
 }
 
-BookQuestion singleEvent(Random& rng)
+BookQuestion singleEvent(Random& rng, int kind)
 {
     BookQuestion q = base(BookCategory::SingleEvent);
-    const int kind = rng.uniformInt(0, 4);
     const Side side = rng.chance(0.5) ? Side::Buy : Side::Sell; // the side of the book the event changes
     q.book = randomBook(rng, 1, kind == 0 ? rng.uniformInt(2, 4) : 0);
     OrderBook& b = q.book;
@@ -522,10 +617,25 @@ BookQuestion singleEvent(Random& rng)
         mirror = {EventKind::Market, side, 0, e.quantity};
         asks = {sizeOf(side), sizeOf(side), bestOf(side)};
         break;
-    default: // a limit order joining the best level
+    case 4: // a limit order joining the best level
         e = {EventKind::Limit, side, own[0].price, sizeDraw(rng, 1, 10)};
         mirror = {EventKind::Limit, other(side), opp[0].price, e.quantity};
         asks = {sizeOf(side), sizeOf(side), bestOf(side)};
+        break;
+    case 5: // part of the best level cancels: the price stays
+        e = {EventKind::Cancel, side, own[0].price, 100 * rng.uniformInt(1, own[0].size / 100 - 1)};
+        mirror = {EventKind::Cancel, other(side), opp[0].price, std::min(e.quantity, opp[0].size)};
+        asks = {sizeOf(side), sizeOf(side), bestOf(side)};
+        break;
+    case 6: // a limit order resting behind the best: the top of the book does not change
+        e = {EventKind::Limit, side, own[0].price - dir * rng.uniformInt(1, 2), sizeDraw(rng, 1, 10)};
+        mirror = {EventKind::Limit, side, own[0].price, e.quantity}; // as if it had joined the best
+        asks = {bestOf(side), sizeOf(side), Quantity::Spread};
+        break;
+    default: // a limit order at the opposite best, for more than is there: it fills and the rest becomes the new best
+        e = {EventKind::Limit, side, opp[0].price, opp[0].size + sizeDraw(rng, 1, 5)};
+        mirror = {EventKind::Market, side, 0, e.quantity}; // as if it had swept on as a market order
+        asks = {bestOf(side), Quantity::Spread, sizeOf(side), Quantity::Mid};
         break;
     }
     const Quantity asked = rng.pick(asks);
@@ -534,6 +644,8 @@ BookQuestion singleEvent(Random& rng)
     q.events = {"1. " + eventText(e)};
     q.text = "This order arrives. What is " + quantityQuestion(asked) + " now?";
     q.explanation = effectText(b, e) + " Now: " + topText(after) + ".";
+    if (!after.valid() || !value(after, asked))
+        return q; // retried by the caller
     const double answer = *value(after, asked);
     std::vector<double> mistakes = {answer + tickOf(asked), answer - tickOf(asked)};
     for (const OrderBook* alt : {static_cast<const OrderBook*>(&b), &wrongSide})
@@ -546,11 +658,15 @@ BookQuestion singleEvent(Random& rng)
         mistakes.push_back(own[1].size);
     } else if (asked == Quantity::Spread) {
         mistakes.push_back(b.spread());
+    } else if (asked == Quantity::Mid) {
+        mistakes.push_back(b.mid());
+        mistakes.push_back(opp[0].price);
+        mistakes.push_back((opp[0].price + opp[1].price) / 2.0);
     } else {
         mistakes.push_back(own[1].price);
         mistakes.push_back(opp[0].price);
     }
-    setChoices(rng, q, answer, mistakes, quantityStyle(asked));
+    setChoices(rng, q, answer, mistakes, styleFor(asked, answer));
     return q;
 }
 
@@ -577,7 +693,7 @@ std::string vwapWorking(const SweepResult& r, int decimals = 3)
            + withCommas(r.filled) + " " + (exact ? "=" : kAbout) + " " + formatPrice(r.vwap, decimals);
 }
 
-BookQuestion sweepQuestion(Random& rng)
+BookQuestion sweepQuestion(Random& rng, int variant)
 {
     BookQuestion q = base(BookCategory::Sweep);
     q.book = randomBook(rng, 2);
@@ -591,7 +707,7 @@ BookQuestion sweepQuestion(Random& rng)
     q.events = {"1. Market " + sideWord(side) + " " + withCommas(qty)};
     const std::string intro = "A market " + sideWord(side) + " order for " + withCommas(qty) + " lots arrives. ";
     const auto at = [&](int i) { return static_cast<double>(levels[static_cast<std::size_t>(i)].price); };
-    switch (rng.uniformInt(0, 3)) {
+    switch (variant) {
     case 0: {
         q.text = intro + "What is its average fill price?";
         q.explanation = "It takes the " + opp + "s from the best outward: " + vwapWorking(r) + ".";
@@ -623,7 +739,7 @@ BookQuestion sweepQuestion(Random& rng)
             setChoices(rng, q, static_cast<double>(r.fills.size()), {double(last), double(last + 2), 1, 4}, s);
         }
         break;
-    default: {
+    case 3: {
         const OrderBook after = applyMarket(b, side, qty);
         const int left = sideOf(after, other(side))[0].size;
         q.text = intro + "What is the best " + opp + " afterwards?";
@@ -632,12 +748,55 @@ BookQuestion sweepQuestion(Random& rng)
                         + " lots, so it is the new best " + opp + ".";
         const double ans = r.lastPrice;
         setChoices(rng, q, ans, {at(last + 1), at(last - 1), at(0), ans + (side == Side::Buy ? 1 : -1), ans - (side == Side::Buy ? 1 : -1)}, priceStyle());
+        break;
+    }
+    case 4: { // what is left at the last level
+        const int lastSize = levels[static_cast<std::size_t>(last)].size;
+        const int left = lastSize - r.fills.back().size;
+        q.text = intro + "How many lots are left at the last price level it trades at?";
+        q.explanation = "It takes the " + opp + "s from the best outward: " + fillsText(r.fills) + ". The " + price(r.lastPrice) + " level had "
+                        + withCommas(lastSize) + " lots: " + withCommas(lastSize) + " " + kMinus + " " + withCommas(r.fills.back().size) + " = "
+                        + withCommas(left) + " left.";
+        setChoices(rng, q, left, {double(r.fills.back().size), double(lastSize), double(left + 100), double(left - 100), double(qty - left)}, lotStyle());
+        break;
+    }
+    case 5: { // what the fills cost in all
+        double notional = 0;
+        for (const Fill& f : r.fills)
+            notional += static_cast<double>(f.price) * f.size;
+        q.text = intro + "What is the total value of its fills, in dollars?";
+        q.explanation = fillsText(r.fills) + " = " + money(notional) + ".";
+        Style st;
+        st.label = [](double v) { return money(v); };
+        st.step = 100.0 * r.fills.back().size;
+        st.lowest = 1;
+        setChoices(rng, q, notional, {qty * at(0), qty * at(last), notional * 100, notional / 100, qty * std::round(r.vwap) + 100.0 * qty}, st);
+        break;
+    }
+    default: { // the largest order that stays within a price
+        q.events.clear();
+        const int upTo = rng.uniformInt(1, 2);
+        int total = 0;
+        for (int i = 0; i <= upTo; ++i)
+            total += levels[static_cast<std::size_t>(i)].size;
+        const int limitPrice = levels[static_cast<std::size_t>(upTo)].price;
+        q.text = side == Side::Buy ? "What is the largest market BUY order, in lots, that pays no more than " + price(limitPrice) + " on any fill?"
+                                   : "What is the largest market SELL order, in lots, that gets no less than " + price(limitPrice) + " on any fill?";
+        std::string sum;
+        for (int i = 0; i <= upTo; ++i)
+            sum += (i ? " + " : "") + withCommas(levels[static_cast<std::size_t>(i)].size);
+        q.explanation = "Everything " + opp + " at " + price(limitPrice) + " or better: " + sum + " = " + withCommas(total) + " lots. One lot more "
+                        "would trade at the next level.";
+        setChoices(rng, q, total,
+                   {double(total + levels[static_cast<std::size_t>(upTo + 1)].size), double(total - levels[static_cast<std::size_t>(upTo)].size),
+                    double(levels[static_cast<std::size_t>(upTo)].size), double(total + 100)},
+                   lotStyle());
     }
     }
     return q;
 }
 
-BookQuestion micropriceQuestion(Random& rng)
+BookQuestion micropriceQuestion(Random& rng, int variant)
 {
     BookQuestion q = base(BookCategory::Microprice);
     struct Ratio {
@@ -654,7 +813,39 @@ BookQuestion micropriceQuestion(Random& rng)
     const double bs = b.bids[0].size, as = b.asks[0].size, total = bs + as;
     const std::string sizes = "Top of book: " + price(bid) + " " + kTimes + " " + withCommas(b.bids[0].size) + " bid, " + price(ask)
                               + " " + kTimes + " " + withCommas(b.asks[0].size) + " offered.";
-    if (rng.chance(0.6)) {
+    if (variant == 2) { // microprice against the mid, in cents
+        const double diff = microprice(b) - b.mid();
+        q.text = "How far is the microprice from the mid, in cents (+ above, " + kMinus + " below)?";
+        q.explanation = sizes + " Microprice = " + formatPrice(microprice(b), 4) + ", mid = " + formatPrice(b.mid(), 3) + ": "
+                        + fixedStyle(2, kCent, 0.25, -1e9, true).label(diff) + ". It leans toward the side with less size.";
+        setChoices(rng, q, diff, {-diff, microprice(b) - bid, ask - microprice(b), diff * 2, 0},
+                   fixedStyle(2, kCent, 0.25, -1e9, true));
+        return q;
+    }
+    if (variant == 3) { // microprice after a small market order
+        const Side aggressor = rng.chance(0.5) ? Side::Buy : Side::Sell;
+        std::vector<BookLevel>& hit = sideOf(b, other(aggressor));
+        if (hit[0].size < 200)
+            hit[0].size = sizeDraw(rng, 2, 15);
+        const int qty = 100 * rng.uniformInt(1, hit[0].size / 100 - 1);
+        const OrderBook after = applyMarket(b, aggressor, qty);
+        const double mp = microprice(after);
+        const int decimals = std::abs(mp * 10 - std::round(mp * 10)) < 1e-6 ? 3 : 4;
+        q.events = {"1. Market " + sideWord(aggressor) + " " + withCommas(qty)};
+        q.text = "This order arrives. What is the microprice now?";
+        q.explanation = "It takes " + withCommas(qty) + " of the " + withCommas(hit[0].size) + " at the best " + (aggressor == Side::Buy ? "ask" : "bid")
+                        + ", leaving " + topText(after) + ". Microprice = (" + price(after.bestBid()) + " " + kTimes + " "
+                        + withCommas(after.asks[0].size) + " + " + price(after.bestAsk()) + " " + kTimes + " " + withCommas(after.bids[0].size)
+                        + ") " + kDivide + " " + withCommas(after.bids[0].size + after.asks[0].size) + " = " + formatPrice(mp, decimals) + ".";
+        std::vector<double> mistakes = {microprice(b), after.mid()};
+        if (sideOf(b, aggressor)[0].size > qty)
+            mistakes.push_back(microprice(applyMarket(b, other(aggressor), qty)));
+        mistakes.push_back(double(after.bestBid()));
+        mistakes.push_back(double(after.bestAsk()));
+        setChoices(rng, q, mp, mistakes, priceStyle(decimals));
+        return q;
+    }
+    if (variant == 0) {
         const double mp = microprice(b);
         const int decimals = std::abs(mp * 10 - std::round(mp * 10)) < 1e-6 ? 3 : 4;
         q.text = "What is the microprice?";
@@ -682,8 +873,12 @@ BookQuestion micropriceQuestion(Random& rng)
     return q;
 }
 
-BookQuestion queueQuestion(Random& rng)
+BookQuestion queueMore(Random& rng, int variant);
+
+BookQuestion queueQuestion(Random& rng, int variant)
 {
+    if (variant >= 2)
+        return queueMore(rng, variant);
     BookQuestion q = base(BookCategory::Queue);
     q.book = randomBook(rng, 2);
     const Side side = rng.chance(0.5) ? Side::Buy : Side::Sell;
@@ -706,7 +901,7 @@ BookQuestion queueQuestion(Random& rng)
                           + " cancelled = " + withCommas(ahead) + " ahead.";
     if (trap)
         working += " The " + withCommas(behind) + " lots that cancelled were behind you, so they do not move you up.";
-    if (rng.chance(0.5)) {
+    if (variant == 0) {
         q.text += "How many lots are ahead of you now?";
         q.explanation = working;
         setChoices(rng, q, ahead, {double(x - t), double(x - c), double(ahead - (trap ? behind : 100)), double(ahead + y), double(x)}, lotStyle());
@@ -720,7 +915,7 @@ BookQuestion queueQuestion(Random& rng)
     return q;
 }
 
-BookQuestion multiEvent(Random& rng)
+BookQuestion multiEvent(Random& rng, int variant)
 {
     BookQuestion q = base(BookCategory::MultiEvent);
     const bool withCrossing = rng.chance(0.5);
@@ -745,7 +940,7 @@ BookQuestion multiEvent(Random& rng)
             continue;
 
         const std::vector<Quantity> all = {Quantity::BestBid, Quantity::BestAsk, Quantity::Spread, Quantity::BidSize, Quantity::AskSize};
-        const Quantity asked = rng.pick(all);
+        const Quantity asked = variant == 1 ? Quantity::Mid : rng.pick(all);
         const double answer = *value(book, asked);
         std::vector<double> mistakes = {answer + tickOf(asked), answer - tickOf(asked)};
         const auto run = [&](const std::vector<BookEvent>& list, bool restOnly) {
@@ -782,13 +977,15 @@ BookQuestion multiEvent(Random& rng)
         }
         q.text = "These orders arrive in turn. What is " + quantityQuestion(asked) + " after all of them?";
         q.explanation = working + " Now: " + topText(book) + ".";
-        setChoices(rng, q, answer, mistakes, quantityStyle(asked));
+        if (asked == Quantity::Mid)
+            mistakes.push_back(answer + 1);
+        setChoices(rng, q, answer, mistakes, styleFor(asked, answer));
         return q;
     }
-    return spreadMid(rng); // not reached in practice
+    return q; // not reached in practice; retried by the caller
 }
 
-BookQuestion slippage(Random& rng)
+BookQuestion slippage(Random& rng, int variant)
 {
     BookQuestion q = base(BookCategory::Slippage);
     q.book = randomBook(rng, 3);
@@ -797,7 +994,7 @@ BookQuestion slippage(Random& rng)
     const OrderBook& b = q.book;
     const SweepResult r = sweep(b, side, qty);
     const double sign = side == Side::Buy ? 1.0 : -1.0;
-    const bool vsMid = rng.chance(0.6);
+    const bool vsMid = variant != 1;
     const double mid = b.mid();
     const double touch = side == Side::Buy ? b.bestAsk() : b.bestBid();
     const double near = side == Side::Buy ? b.bestBid() : b.bestAsk(); // the other side's best
@@ -809,8 +1006,34 @@ BookQuestion slippage(Random& rng)
     }
     const std::string refName = vsMid ? "the mid" : side == Side::Buy ? "the best ask when you arrived" : "the best bid when you arrived";
     q.events = {"1. Market " + sideWord(side) + " " + withCommas(qty)};
-    q.text = std::string(side == Side::Buy ? "You buy " : "You sell ") + withCommas(qty) + " lots with a market order. What is your total "
-             + "cost against " + refName + ", in dollars?";
+    const std::string intro = std::string(side == Side::Buy ? "You buy " : "You sell ") + withCommas(qty) + " lots with a market order. ";
+    if (variant >= 2) {
+        const std::string midText = "Mid = (" + price(b.bestBid()) + " + " + price(b.bestAsk()) + ") " + kDivide + " 2 = "
+                                    + formatPrice(mid, std::abs(mid - std::round(mid)) > 1e-9 ? 3 : 2) + ". The fills are " + fillsText(r.fills)
+                                    + ", average " + formatPrice(r.vwap, 3) + ". ";
+        const double perLot = sign * (r.vwap - mid); // cents
+        if (variant == 2) {
+            q.text = intro + "What is your cost per lot against the mid, in cents?";
+            q.explanation = midText + "Per lot: " + fixedStyle(1, kCent, 0.5, 0).label(perLot) + ".";
+            setChoices(rng, q, perLot, {perLot * qty / 100, b.spread() / 2.0, sign * (r.vwap - touch), sign * (r.lastPrice - mid), perLot * 2},
+                       fixedStyle(1, kCent, 0.5, 0.1));
+        } else if (variant == 3) {
+            const double bp = perLot / mid * 10000;
+            q.text = intro + "What is the cost against the mid, in basis points of the mid?";
+            q.explanation = midText + "Cost per lot " + fixedStyle(2, kCent, 0.5, 0).label(perLot) + " " + kDivide + " mid " + formatPrice(mid, 3)
+                            + " " + kTimes + " 10,000 = " + fixedStyle(1, " bp", 0.5, 0).label(bp) + ".";
+            setChoices(rng, q, bp, {bp * 10, bp / 10, perLot, bp * 2, bp / 2}, fixedStyle(1, " bp", std::max(0.1, bp * 0.2), 0.1));
+        } else {
+            const double effective = 2 * std::abs(r.vwap - mid);
+            q.text = intro + "What is the effective spread you paid, 2 " + kTimes + " |average price " + kMinus + " mid|, in cents?";
+            q.explanation = midText + "2 " + kTimes + " |" + formatPrice(r.vwap, 3) + " " + kMinus + " " + formatPrice(mid, 3) + "| = "
+                            + fixedStyle(1, kCent, 0.5, 0).label(effective) + ". Compare the quoted spread, " + std::to_string(b.spread()) + kCent + ".";
+            setChoices(rng, q, effective, {effective / 2, double(b.spread()), effective + b.spread(), 2 * std::abs(r.lastPrice - mid)},
+                       fixedStyle(1, kCent, 0.5, 0.1));
+        }
+        return q;
+    }
+    q.text = intro + "What is your total cost against " + refName + ", in dollars?";
     const int refDecimals = std::abs(ref - std::round(ref)) > 1e-9 ? 3 : 2;
     std::string working = (vsMid ? "Mid = (" + price(b.bestBid()) + " + " + price(b.bestAsk()) + ") " + kDivide + " 2 = " + formatPrice(mid, refDecimals)
                                  : "The " + std::string(side == Side::Buy ? "best ask" : "best bid") + " was " + price(static_cast<int>(touch)))
@@ -830,16 +1053,24 @@ BookQuestion slippage(Random& rng)
     return q;
 }
 
-BookQuestion tapeQuestion(Random& rng)
+BookQuestion tapeQuestion(Random& rng, int variant)
 {
     BookQuestion q = base(BookCategory::Tape);
     q.book = randomBook(rng, 3);
     const OrderBook& b = q.book;
     const int prints = rng.uniformInt(5, 6);
-    for (int i = 0; i < prints; ++i) {
-        const bool buy = rng.chance(0.5);
-        const std::vector<BookLevel>& levels = buy ? b.asks : b.bids;
-        q.tape.push_back({levels[rng.chance(0.25) ? 1u : 0u].price, sizeDraw(rng, 1, 10), buy});
+    // Variants 3 and 4 need at least one buyer-initiated print: draw the tape again until there is one.
+    for (bool hasBuy = false; !hasBuy;) {
+        q.tape.clear();
+        for (int i = 0; i < prints; ++i) {
+            const bool buy = rng.chance(0.5);
+            const std::vector<BookLevel>& levels = buy ? b.asks : b.bids;
+            const std::size_t level = rng.chance(0.25) ? 1u : 0u;
+            const int size = sizeDraw(rng, 1, 10);
+            q.tape.push_back({levels[level].price, size, buy});
+            hasBuy = hasBuy || buy;
+        }
+        hasBuy = hasBuy || (variant != 3 && variant != 4);
     }
     int buys = 0, sells = 0, volume = 0;
     double simple = 0;
@@ -853,7 +1084,7 @@ BookQuestion tapeQuestion(Random& rng)
     simple /= static_cast<double>(q.tape.size());
     const std::string intro = "The last " + std::to_string(prints) + " trades, oldest first (B = buyer-initiated, lifted the ask; "
                               "S = seller-initiated, hit the bid). ";
-    switch (rng.uniformInt(0, 2)) {
+    switch (variant) {
     case 0: {
         const double vwap = tapeVwap(q.tape);
         double notional = 0;
@@ -888,6 +1119,41 @@ BookQuestion tapeQuestion(Random& rng)
         setChoices(rng, q, net, {double(volume), double(-net), double(buys), double(sells), double(-volume)}, s);
         break;
     }
+    case 3: { // the buyers' share of the volume
+        const double share = 100.0 * buys / volume;
+        const int decimals = std::abs(share - std::round(share)) < 1e-9 ? 0 : 1;
+        q.text = intro + "What share of the volume was buyer-initiated?";
+        q.explanation = "Buyer-initiated " + withCommas(buys) + " of " + withCommas(volume) + " lots = " + fixedStyle(decimals, "%", 1, 0).label(share) + ".";
+        setChoices(rng, q, share,
+                   {100.0 * sells / volume, 100.0 * static_cast<double>(buyPrints.size()) / static_cast<double>(q.tape.size()), 50,
+                    100.0 * buys / std::max(1, sells)},
+                   fixedStyle(decimals, "%", 5, 0));
+        break;
+    }
+    case 4: { // VWAP of the buyers' prints
+        const double vwap = tapeVwap(buyPrints);
+        q.text = intro + "What is the volume-weighted average price of the buyer-initiated (B) trades only?";
+        q.explanation = "The B prints: " + describeTape(buyPrints) + "; their VWAP is " + formatPrice(vwap, 3) + ".";
+        std::vector<double> mistakes = {tapeVwap(q.tape), double(b.bestAsk()), simple};
+        if (!sellPrints.empty())
+            mistakes.push_back(tapeVwap(sellPrints));
+        setChoices(rng, q, vwap, mistakes, priceStyle(3));
+        break;
+    }
+    case 5: { // upticks
+        int up = 0, down = 0;
+        for (std::size_t i = 1; i < q.tape.size(); ++i) {
+            up += q.tape[i].price > q.tape[i - 1].price ? 1 : 0;
+            down += q.tape[i].price < q.tape[i - 1].price ? 1 : 0;
+        }
+        q.text = intro + "How many trades printed above the trade before them (upticks)?";
+        q.explanation = "Compare each print with the one before: " + std::to_string(up) + " up, " + std::to_string(down) + " down, the rest unchanged.";
+        Style st;
+        st.label = [](double v) { return std::to_string(std::llround(v)); };
+        st.lowest = 0;
+        setChoices(rng, q, up, {double(up + 1), double(up - 1), double(down), double(buyPrints.size())}, st);
+        break;
+    }
     default: {
         q.text = intro + "What was the price of the last trade?";
         q.explanation = "The tape is oldest first, so the last trade is the final print: " + std::string(q.tape.back().buyerInitiated ? "B " : "S ")
@@ -901,19 +1167,61 @@ BookQuestion tapeQuestion(Random& rng)
     return q;
 }
 
-BookQuestion generate(Random& rng, BookCategory category)
+BookQuestion queueMore(Random& rng, int variant)
+{
+    BookQuestion q = base(BookCategory::Queue);
+    q.book = randomBook(rng, 2);
+    const Side side = rng.chance(0.5) ? Side::Buy : Side::Sell;
+    std::vector<BookLevel>& own = sideOf(q.book, side);
+    const std::string where = side == Side::Buy ? "bid" : "ask";
+    if (variant == 2) { // a partial fill
+        const int ahead = sizeDraw(rng, 2, 15);
+        own[0].size = ahead;
+        const int p = own[0].price;
+        const int y = sizeDraw(rng, 2, 10);
+        const int traded = ahead + 100 * rng.uniformInt(1, y / 100 + 3);
+        const int filled = std::min(traded - ahead, y);
+        q.text = "You join the " + where + " at " + price(p) + " with " + withCommas(y) + " lots, behind the " + withCommas(ahead)
+                 + " lots already there. Then " + withCommas(traded) + " lots trade at " + price(p) + ". How many of your lots are filled?";
+        q.explanation = "The first " + withCommas(ahead) + " lots traded go to the orders ahead of you; the other " + withCommas(traded - ahead)
+                        + " reach you" + (traded - ahead > y ? ", more than your " + withCommas(y) + ", so all " + withCommas(y) + " fill." : ": " + withCommas(filled) + " fill.");
+        Style s = lotStyle();
+        setChoices(rng, q, filled, {double(traded), double(y), double(std::max(0, traded - y)), double(std::min(traded, y)), double(filled + 100)}, s);
+        return q;
+    }
+    // pro-rata matching
+    static const std::vector<int> totals = {500, 1000, 2000};
+    const int x = rng.pick(totals);
+    own[0].size = x;
+    const int p = own[0].price;
+    const int y = 100 * rng.uniformInt(1, x / 100 - 1);
+    const int m = 100 * rng.uniformInt(1, x / 100 - 1);
+    const int share = m * y / x;
+    const std::string aggressor = side == Side::Buy ? "SELL" : "BUY";
+    q.text = "This market matches pro rata: a trade at a price is shared among the orders there in proportion to their size. A market "
+             + aggressor + " for " + withCommas(m) + " lots hits the " + withCommas(x) + " lots at " + price(p) + ", of which " + withCommas(y)
+             + " are yours. How many of your lots fill?";
+    q.explanation = "Your share of the level is " + withCommas(y) + "/" + withCommas(x) + ": " + withCommas(m) + " " + kTimes + " " + withCommas(y) + " / "
+                    + withCommas(x) + " = " + withCommas(share) + " lots. Time priority would not matter here.";
+    Style s = lotStyle();
+    s.step = 10;
+    setChoices(rng, q, share, {double(std::min(m, y)), double(y), double(std::max(0, m - (x - y))), double(share * 2), double(m)}, s);
+    return q;
+}
+
+BookQuestion generate(Random& rng, BookCategory category, int variant)
 {
     switch (category) {
-    case BookCategory::SpreadMid: return spreadMid(rng);
-    case BookCategory::SingleEvent: return singleEvent(rng);
-    case BookCategory::Sweep: return sweepQuestion(rng);
-    case BookCategory::Microprice: return micropriceQuestion(rng);
-    case BookCategory::Queue: return queueQuestion(rng);
-    case BookCategory::MultiEvent: return multiEvent(rng);
-    case BookCategory::Slippage: return slippage(rng);
-    case BookCategory::Tape: return tapeQuestion(rng);
+    case BookCategory::SpreadMid: return spreadMid(rng, variant);
+    case BookCategory::SingleEvent: return singleEvent(rng, variant);
+    case BookCategory::Sweep: return sweepQuestion(rng, variant);
+    case BookCategory::Microprice: return micropriceQuestion(rng, variant);
+    case BookCategory::Queue: return queueQuestion(rng, variant);
+    case BookCategory::MultiEvent: return multiEvent(rng, variant);
+    case BookCategory::Slippage: return slippage(rng, variant);
+    case BookCategory::Tape: return tapeQuestion(rng, variant);
     }
-    return spreadMid(rng);
+    return spreadMid(rng, 0);
 }
 
 } // namespace
@@ -1098,11 +1406,33 @@ int bookCategoryTier(BookCategory category)
     }
 }
 
+int bookVariantCount(BookCategory category)
+{
+    switch (category) {
+    case BookCategory::SpreadMid: return 8;
+    case BookCategory::SingleEvent: return 8;
+    case BookCategory::Sweep: return 7;
+    case BookCategory::Microprice: return 4;
+    case BookCategory::Queue: return 4;
+    case BookCategory::MultiEvent: return 2;
+    case BookCategory::Slippage: return 5;
+    case BookCategory::Tape: return 6;
+    }
+    return 1;
+}
+
 BookQuestion generateBookQuestion(Random& rng, BookCategory category)
 {
-    BookQuestion q = generate(rng, category);
+    const int variant = rng.uniformInt(0, bookVariantCount(category) - 1);
+    return generateBookQuestion(rng, category, variant);
+}
+
+BookQuestion generateBookQuestion(Random& rng, BookCategory category, int variant)
+{
+    BookQuestion q = generate(rng, category, variant);
     for (int tries = 0; tries < 50 && (!q.book.valid() || q.choices.size() != 5); ++tries)
-        q = generate(rng, category);
+        q = generate(rng, category, variant);
+    q.variant = variant;
     return q;
 }
 
@@ -1118,6 +1448,8 @@ std::vector<BookQuestion> generateBookPaper(Random& rng, int count)
         {BookCategory::MultiEvent, BookCategory::Slippage, BookCategory::Tape},
     };
     std::vector<BookQuestion> paper;
+    std::set<std::pair<int, int>> templates;
+    std::set<std::string> texts;
     for (std::size_t t = 0; t < tiers.size(); ++t) {
         std::vector<BookCategory> cats = tiers[t];
         rng.shuffle(cats.begin(), cats.end()); // which categories get the odd extra question
@@ -1125,8 +1457,21 @@ std::vector<BookQuestion> generateBookPaper(Random& rng, int count)
         for (int i = 0; i < sizes[t]; ++i)
             plan.push_back(cats[static_cast<std::size_t>(i) % cats.size()]);
         rng.shuffle(plan.begin(), plan.end());
-        for (BookCategory c : plan)
-            paper.push_back(generateBookQuestion(rng, c));
+        for (BookCategory c : plan) {
+            // A template not used yet in this paper, and not the same question on the same orders.
+            BookQuestion q = generateBookQuestion(rng, c);
+            const auto key = [](const BookQuestion& b) {
+                std::string k = b.text;
+                for (const std::string& e : b.events)
+                    k += "\n" + e;
+                return k;
+            };
+            for (int tries = 0; tries < 20 && (templates.count({static_cast<int>(c), q.variant}) > 0 || texts.count(key(q)) > 0); ++tries)
+                q = generateBookQuestion(rng, c);
+            templates.insert({static_cast<int>(c), q.variant});
+            texts.insert(key(q));
+            paper.push_back(std::move(q));
+        }
     }
     return paper;
 }

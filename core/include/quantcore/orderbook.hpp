@@ -93,11 +93,16 @@ struct BookQuestion {
     std::string explanation;         // the working
     BookCategory category = BookCategory::SpreadMid;
     int tier = 1;
+    int variant = 0;                 // which template of the category (0 .. bookVariantCount - 1)
 };
 
+// The number of question templates in a category.
+int bookVariantCount(BookCategory category);
 // Every question only needs the top three levels of each side; a fourth is shown when there is room.
 BookQuestion generateBookQuestion(Random& rng, BookCategory category);
+BookQuestion generateBookQuestion(Random& rng, BookCategory category, int variant);
 // `count` questions: 30% tier 1, 40% tier 2, the rest tier 3, categories spread evenly and shuffled within a tier.
+// No template comes up twice in a paper, nor the same question on the same orders.
 std::vector<BookQuestion> generateBookPaper(Random& rng, int count = 20);
 
 // "Asks 25.44×300, 25.43×200 | Bids 25.41×600, 25.40×300"

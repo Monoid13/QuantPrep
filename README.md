@@ -65,12 +65,14 @@ bad quotes, customers trade on your spread, and one more item is revealed. Your 
 Results show every quote against the fair value at the time.
 
 **Fermi Markets.** "Make me a market": ten unknown quantities, each with a unit, and for each a bid (your low) and an
-ask (your high) that should hold the truth about 80% of the time. Six are worked out from first principles and get
+ask (your high) that should hold the truth about 70% of the time. Six are worked out from first principles and get
 harder as the game goes on (seconds in 17 days, 2³⁷, 14!, C(52, 5), cube roots, compound interest, daily volatility
 from annual, expected coin tosses until a run of heads); four come from a fixed bank of 36 facts (the distance to the
 Moon, the height of Everest, the US population). Quotes are scored in log space: the width of the market in factors
-of 10, plus ten times each factor of 10 by which the truth falls outside it, for up to 100 points a question. This
-interval score rewards quoting your honest 10th to 90th percentiles. A custom keypad takes numbers in full or with
+of 10, plus about 6.7 times each factor of 10 by which the truth falls outside it; a total of 3 factors of 10 or
+more scores 0, and up to 100 points a question. An honest market scores well: a hit 2 wide scores 90, 10 wide 67, and
+a market 2 wide that misses by 10% still scores 81. This interval score rewards quoting your honest 15th to 85th
+percentiles. A custom keypad takes numbers in full or with
 the suffixes k, M, B and T (thousand, million, billion, trillion). After each quote the truth is revealed with a
 shortcut or anchor, and the results show how many truths landed inside your markets and how wide they were. An
 optional 60-second clock per question keeps it brisk.
