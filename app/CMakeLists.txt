@@ -65,6 +65,13 @@ set(QUANTPREP_QML_FILES
     qml/DrillPlay.qml
     qml/DailyPage.qml
     qml/ReviewPage.qml
+    qml/GameCatalog.qml
+    qml/GameHeader.qml
+    qml/ActionScaffold.qml
+    qml/PlayHeader.qml
+    qml/ChoiceChips.qml
+    qml/SegmentedChoice.qml
+    qml/SettingsPage.qml
 )
 if(Qt6Multimedia_FOUND)
     list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
@@ -77,6 +84,7 @@ foreach(qml_file IN LISTS QUANTPREP_QML_FILES)
     set_source_files_properties(${qml_file} PROPERTIES QT_RESOURCE_ALIAS ${qml_name})
 endforeach()
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/GameCatalog.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(QuantPrep
     URI QuantPrep
@@ -116,6 +124,7 @@ qt_add_qml_module(QuantPrep
         src/mistakedeck.h src/mistakedeck.cpp
         src/reviewsession.h src/reviewsession.cpp
         src/dailyworkout.h src/dailyworkout.cpp
+        src/appsettings.h src/appsettings.cpp
 )
 
 if(Qt6Multimedia_FOUND)

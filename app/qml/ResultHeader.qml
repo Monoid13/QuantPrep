@@ -8,6 +8,8 @@ Rectangle {
     property string value: ""
     property string caption: ""
     property bool highlight: false
+    // A pill above the score, e.g. a new personal best.
+    property string badge: highlight ? "★ New personal best" : ""
     property color valueColor: Theme.accent
 
     Layout.fillWidth: true
@@ -23,27 +25,46 @@ Rectangle {
         width: parent.width - 32
         spacing: 4
 
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.bottomMargin: 4
+            visible: header.badge !== ""
+            implicitHeight: 28
+            implicitWidth: badgeLabel.implicitWidth + 24
+            radius: height / 2
+            color: Theme.tint(Theme.accent, 0.18)
+            Label {
+                id: badgeLabel
+                anchors.centerIn: parent
+                text: header.badge
+                color: Theme.accent
+                font.pixelSize: Theme.fontBodySmall
+                font.bold: true
+            }
+        }
         Label {
             Layout.alignment: Qt.AlignHCenter
             text: header.label
             color: Theme.textMuted
-            font.pixelSize: 14
+            font.pixelSize: Theme.fontBody
         }
         Label {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
             text: header.value
             color: header.valueColor
-            font.pixelSize: 56
+            font.pixelSize: Theme.fontDisplay
             font.bold: true
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 32
         }
         Label {
             Layout.fillWidth: true
             visible: header.caption !== ""
             horizontalAlignment: Text.AlignHCenter
             text: header.caption
-            color: header.highlight ? Theme.accent : Theme.textMuted
-            font.pixelSize: 14
-            font.bold: header.highlight
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontBody
             wrapMode: Text.WordWrap
         }
     }

@@ -14,6 +14,21 @@ Flickable {
     clip: true
     ScrollIndicator.vertical: ScrollIndicator {}
 
+    // Glides back to the top (tapping the selected tab in the navigation bar).
+    function scrollToTop() {
+        flick.cancelFlick()
+        toTop.restart()
+    }
+
+    NumberAnimation {
+        id: toTop
+        target: flick
+        property: "contentY"
+        to: flick.originY
+        duration: 250
+        easing.type: Easing.OutCubic
+    }
+
     ColumnLayout {
         id: column
         width: Math.min(flick.width - Theme.gutter * 2, Theme.maxContentWidth)
