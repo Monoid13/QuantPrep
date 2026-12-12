@@ -115,21 +115,21 @@ jobs:
           done
           APK=$(find build-android -name '*.apk' -path '*release*' ! -name '*unsigned*' | head -n1)
           test -n "$APK"
-          cp "$APK" "ToiletPrep-${APP_VERSION}-android-arm64.apk"
-          ls -l ToiletPrep-*.apk
+          cp "$APK" "ToiletTrading-${APP_VERSION}-android-arm64.apk"
+          ls -l ToiletTrading-*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ToiletPrep-android
-          path: ToiletPrep-*.apk
+          name: ToiletTrading-android
+          path: ToiletTrading-*.apk
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ToiletPrep-*.apk
+          files: ToiletTrading-*.apk
           body: |
-            Toilet Prep: practice for quant trading interviews on your phone.
+            Toilet Trading: practice for quant trading interviews on your phone.
 
             **What's inside**
             - **Zetamac Arithmetic:** the classic timed mental-maths drill, with results broken down by operation and your slowest problems.
@@ -140,7 +140,7 @@ jobs:
             - **Hold'em Lab poker:** play no-limit Texas Hold'em against bots, with a coach that grades every decision. Includes drills, a beginner's course, opening-range charts, stats and hand history.
             - **Question Bank:** add your own interview questions, with highlighting, notes, photos (camera or library), stars and answer checking.
 
-            **Android:** download `ToiletPrep-*-android-arm64.apk` on your phone, open it, and allow installing from this source when Android asks. Needs Android 9 or later on a 64-bit phone.
+            **Android:** download `ToiletTrading-*-android-arm64.apk` on your phone, open it, and allow installing from this source when Android asks. Needs Android 9 or later on a 64-bit phone.
 
             **iPhone / iPad:** download the `.ipa` (or the `-ios.zip`, which also has instructions) and install it with [Sideloadly](https://sideloadly.io) or AltStore using your Apple ID. Apple only runs signed apps, so it can't be opened directly. Needs iOS 16 or later. With a free Apple ID, reinstall every 7 days.
 
@@ -187,14 +187,14 @@ jobs:
         run: |
           # Name under the icon on the iPhone home screen (the app's internal name stays QuantPrep).
           PL="$APP_PATH/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Toilet Prep" "$PL" 2>/dev/null \
-            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Toilet Prep" "$PL"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Toilet Trading" "$PL" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Toilet Trading" "$PL"
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$PL"
           mkdir -p pkg/Payload
           cp -R "$APP_PATH" pkg/Payload/
-          (cd pkg && zip -qry "ToiletPrep-${APP_VERSION}-unsigned.ipa" Payload)
+          (cd pkg && zip -qry "ToiletTrading-${APP_VERSION}-unsigned.ipa" Payload)
           cat > pkg/HOW-TO-INSTALL.txt <<'TXT'
-          Toilet Prep for iPhone (unsigned)
+          Toilet Trading for iPhone (unsigned)
 
           Apple only runs apps signed with an Apple account, so this .ipa must be signed when you install it.
           The simplest way, on a Windows PC or a Mac:
@@ -208,16 +208,16 @@ jobs:
           With a free Apple ID the app stops opening after 7 days; install it again the same way.
           A paid Apple Developer account (or AltStore's auto-refresh) avoids that.
           TXT
-          (cd pkg && zip -q "../ToiletPrep-${APP_VERSION}-ios.zip" "ToiletPrep-${APP_VERSION}-unsigned.ipa" HOW-TO-INSTALL.txt)
-          ls -l ToiletPrep-*-ios.zip
+          (cd pkg && zip -q "../ToiletTrading-${APP_VERSION}-ios.zip" "ToiletTrading-${APP_VERSION}-unsigned.ipa" HOW-TO-INSTALL.txt)
+          ls -l ToiletTrading-*-ios.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ToiletPrep-ios
-          path: ToiletPrep-*-ios.zip
+          name: ToiletTrading-ios
+          path: ToiletTrading-*-ios.zip
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ToiletPrep-*-ios.zip
+          files: ToiletTrading-*-ios.zip

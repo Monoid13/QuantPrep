@@ -30,10 +30,18 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
 
+        // The text's natural width. An eliding Label's own implicitWidth does not always grow back when its
+        // text gets longer ("#9" to "#10"), so it is measured separately.
+        TextMetrics {
+            id: progressMetrics
+            font: progressLabel.font
+            text: playHeader.progressText
+        }
         Label {
+            id: progressLabel
             // Never wider than its text, but gives way (elided) when the row is short of room.
             Layout.fillWidth: true
-            Layout.maximumWidth: implicitWidth
+            Layout.maximumWidth: Math.ceil(progressMetrics.advanceWidth) + 1
             visible: playHeader.progressText !== ""
             text: playHeader.progressText
             color: Theme.textMuted

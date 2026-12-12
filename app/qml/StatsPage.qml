@@ -98,8 +98,18 @@ Page {
             entries: [{ key: "sequences", name: "", color: Theme.accent }]
         }
         ScoreSection {
+            title: "Quick estimates"
+            entries: [{ key: "estimates", name: "", color: Theme.warning }]
+            format: (v) => Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)
+            formatAverage: (v) => v.toFixed(1)
+        }
+        ScoreSection {
             title: "Probability & EV"
             entries: [{ key: "probability", name: "", color: Theme.accent }]
+        }
+        ScoreSection {
+            title: "Stats sprint"
+            entries: [{ key: "stats", name: "", color: Theme.blue }]
         }
         ScoreSection {
             title: "Market making (P&L)"
@@ -139,6 +149,10 @@ Page {
             title: "Memory"
             entries: [{ key: "memory-grid", name: "Grid", color: Theme.accent },
                       { key: "memory-digits", name: "Digit span", color: Theme.blue }]
+        }
+        ScoreSection {
+            title: "Pattern matrix"
+            entries: [{ key: "matrix", name: "", color: Theme.orange }]
         }
         ScoreSection {
             title: "Split Focus"

@@ -72,6 +72,10 @@ set(QUANTPREP_QML_FILES
     qml/ChoiceChips.qml
     qml/SegmentedChoice.qml
     qml/SettingsPage.qml
+    qml/EstimatePage.qml
+    qml/StatsSprintPage.qml
+    qml/MatrixPage.qml
+    qml/MatrixFigure.qml
 )
 if(Qt6Multimedia_FOUND)
     list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
@@ -118,6 +122,9 @@ qt_add_qml_module(QuantPrep
         src/multitaskgame.h src/multitaskgame.cpp
         src/orderbookgame.h src/orderbookgame.cpp
         src/fermigame.h src/fermigame.cpp
+        src/estimationgame.h src/estimationgame.cpp
+        src/statssprintgame.h src/statssprintgame.cpp
+        src/matrixgame.h src/matrixgame.cpp
         src/dayclock.h
         src/bookview.h src/bookview.cpp
         src/drillrunner.h src/drillrunner.cpp
@@ -161,7 +168,7 @@ set_target_properties(QuantPrep PROPERTIES
     OUTPUT_NAME QuantPrep
     MACOSX_BUNDLE TRUE
     MACOSX_BUNDLE_GUI_IDENTIFIER io.github.quantprep
-    MACOSX_BUNDLE_BUNDLE_NAME "Toilet Prep"
+    MACOSX_BUNDLE_BUNDLE_NAME "Toilet Trading"
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     WIN32_EXECUTABLE TRUE
@@ -183,7 +190,7 @@ if(IOS)
         XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
         XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
         # The name under the icon; the target, bundle id and data folders keep the QuantPrep name.
-        XCODE_ATTRIBUTE_INFOPLIST_KEY_CFBundleDisplayName "Toilet Prep"
+        XCODE_ATTRIBUTE_INFOPLIST_KEY_CFBundleDisplayName "Toilet Trading"
         # Usage descriptions for the camera and photo library (question-bank photos). Xcode merges these
         # into the Info.plist that Qt generates.
         XCODE_ATTRIBUTE_GENERATE_INFOPLIST_FILE YES

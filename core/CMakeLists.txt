@@ -7,12 +7,15 @@ add_library(quantcore STATIC
     include/quantcore/balloon.hpp
     include/quantcore/eighty.hpp
     include/quantcore/sequences.hpp
+    include/quantcore/estimation.hpp
     include/quantcore/probability.hpp
     include/quantcore/market.hpp
     include/quantcore/etfsim.hpp
     include/quantcore/options.hpp
+    include/quantcore/statistics.hpp
     include/quantcore/betting.hpp
     include/quantcore/multitask.hpp
+    include/quantcore/matrix.hpp
     include/quantcore/orderbook.hpp
     include/quantcore/fermi.hpp
     include/quantcore/calendar.hpp
@@ -26,12 +29,15 @@ add_library(quantcore STATIC
     src/balloon.cpp
     src/eighty.cpp
     src/sequences.cpp
+    src/estimation.cpp
     src/probability.cpp
     src/market.cpp
     src/etfsim.cpp
     src/options.cpp
+    src/statistics.cpp
     src/betting.cpp
     src/multitask.cpp
+    src/matrix.cpp
     src/orderbook.cpp
     src/fermi.cpp
     src/calendar.cpp

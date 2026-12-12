@@ -86,8 +86,8 @@ Page {
             Label {
                 Layout.fillWidth: true
                 visible: page.deck.total === 0
-                text: "No mistakes saved yet. Wrong answers from 80 in 8, Number Sequences, Probability & EV, "
-                      + "Options Basics, Order Book and the Daily Workout land here."
+                text: "No mistakes saved yet. Wrong answers from 80 in 8, Number Sequences, Quick Estimates, "
+                      + "Probability & EV, Stats Sprint, Options Basics, Order Book and the Daily Workout land here."
                 color: Theme.text
                 wrapMode: Text.WordWrap
             }
@@ -187,8 +187,8 @@ Page {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "Only wrong answers are saved: not skips or near misses. Zetamac and Fermi Markets are "
-                          + "left out; Fermi questions in the Daily Workout are included. The deck keeps up to 300 cards."
+                    text: "Only wrong answers are saved: not skips or near misses. Zetamac, Fermi Markets and "
+                          + "Pattern Matrix are left out; Fermi questions in the Daily Workout are included. The deck keeps up to 300 cards."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap

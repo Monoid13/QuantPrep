@@ -147,6 +147,26 @@ DrillItem drillFromSequence(const SequencePuzzle& puzzle)
     return d;
 }
 
+DrillItem drillFromEstimation(const EstimationProblem& problem)
+{
+    DrillItem d;
+    d.game = "estimates";
+    d.section = "Quick Estimates";
+    d.topic = estimationKindName(problem.kind);
+    d.prompt = "Estimate to within 5%: " + problem.text + (problem.percent ? " (answer in %)" : "");
+    d.kind = DrillKind::Estimate;
+    d.value = problem.answer;
+    d.tight = kEstimationTight * std::abs(problem.answer);
+    d.loose = kEstimationLoose * std::abs(problem.answer);
+    d.percent = problem.percent;
+    const std::string unit = problem.percent ? "%" : "";
+    d.answer = formatEstimationNumber(problem.answer) + unit;
+    d.explanation = problem.tip + " Exact: " + d.answer + "; the 5% band is "
+                    + formatEstimationNumber(problem.answer - d.tight) + unit + " to "
+                    + formatEstimationNumber(problem.answer + d.tight) + unit + ".";
+    return d;
+}
+
 DrillItem drillFromProbability(const ProbabilityQuestion& question)
 {
     DrillItem d;
@@ -160,6 +180,21 @@ DrillItem drillFromProbability(const ProbabilityQuestion& question)
     d.loose = question.loose;
     d.percent = question.percent;
     d.answer = formatDrillNumber(question.answer) + (question.percent ? "%" : "");
+    d.explanation = question.explanation;
+    return d;
+}
+
+DrillItem drillFromStats(const StatsQuestion& question)
+{
+    DrillItem d;
+    d.game = "stats";
+    d.section = "Stats Sprint";
+    d.topic = statsCategoryName(question.category);
+    d.prompt = question.text;
+    d.kind = DrillKind::Choice;
+    d.choices = question.choices;
+    d.correct = question.correct;
+    d.answer = question.answer;
     d.explanation = question.explanation;
     return d;
 }

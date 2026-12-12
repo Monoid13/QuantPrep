@@ -4,14 +4,17 @@
 #include "quantcore/calendar.hpp"
 #include "quantcore/drill.hpp"
 #include "quantcore/eighty.hpp"
+#include "quantcore/estimation.hpp"
 #include "quantcore/fermi.hpp"
 #include "quantcore/etfsim.hpp"
 #include "quantcore/market.hpp"
+#include "quantcore/matrix.hpp"
 #include "quantcore/multitask.hpp"
 #include "quantcore/options.hpp"
 #include "quantcore/orderbook.hpp"
 #include "quantcore/probability.hpp"
 #include "quantcore/sequences.hpp"
+#include "quantcore/statistics.hpp"
 #include "quantcore/arithmetic.hpp"
 #include "quantcore/highlights.hpp"
 #include "quantcore/leitner.hpp"
@@ -19,10 +22,12 @@
 #include "quantcore/workout.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <optional>
@@ -2414,6 +2419,430 @@ void testBettingKinds()
     check(rules, "per game: no stated-chance wording twice, no other event more than twice");
 }
 
+// Rebuilds a Quick Estimates problem's text from its operands, the way the generator should have written it.
+std::string estimationTextFor(const qp::EstimationProblem& p)
+{
+    using K = qp::EstimationKind;
+    const auto f = [](double v) { return qp::formatEstimationNumber(v); };
+    const std::string times = " \xC3\x97 ", divide = " \xC3\xB7 ";
+    const std::vector<double>& o = p.operands;
+    static const char* const sup[10] = {"\xE2\x81\xB0", "\xC2\xB9", "\xC2\xB2", "\xC2\xB3", "\xE2\x81\xB4",
+                                        "\xE2\x81\xB5", "\xE2\x81\xB6", "\xE2\x81\xB7", "\xE2\x81\xB8", "\xE2\x81\xB9"};
+    switch (p.kind) {
+    case K::Multiply:
+    case K::DecimalTimes:
+    case K::ThreeDigitProduct: return f(o[0]) + times + f(o[1]);
+    case K::Divide:
+    case K::LongDivision:
+    case K::DivideByDecimal: return f(o[0]) + divide + f(o[1]);
+    case K::PercentOf: return f(o[0]) + "% of " + f(o[1]);
+    case K::RatioPercent: return f(o[0]) + " is what % of " + f(o[1]) + "?";
+    case K::TripleProduct: return f(o[0]) + times + f(o[1]) + times + f(o[2]);
+    case K::SquareRoot: return "\xE2\x88\x9A" + f(o[0]);
+    case K::Mixed: return f(o[0]) + times + f(o[1]) + divide + f(o[2]);
+    case K::Growth: {
+        const int r = static_cast<int>(o[1]);
+        std::string s = f(o[0]) + times + "1." + (r < 10 ? "0" : "") + std::to_string(r);
+        for (char c : std::to_string(static_cast<int>(o[2])))
+            s += sup[c - '0'];
+        return s;
+    }
+    case K::BigProduct: return f(o[0]) + times + f(o[1]) + " (in millions)";
+    }
+    return "";
+}
+
+double estimationAnswerFor(const qp::EstimationProblem& p)
+{
+    using K = qp::EstimationKind;
+    const std::vector<double>& o = p.operands;
+    switch (p.kind) {
+    case K::Multiply:
+    case K::DecimalTimes:
+    case K::ThreeDigitProduct: return o[0] * o[1];
+    case K::Divide:
+    case K::LongDivision:
+    case K::DivideByDecimal: return o[0] / o[1];
+    case K::PercentOf: return o[0] * o[1] / 100;
+    case K::RatioPercent: return 100 * o[0] / o[1];
+    case K::TripleProduct: return o[0] * o[1] * o[2];
+    case K::SquareRoot: return std::sqrt(o[0]);
+    case K::Mixed: return o[0] * o[1] / o[2];
+    case K::Growth: return o[0] * std::pow(1 + o[1] / 100, o[2]);
+    case K::BigProduct: return o[0] * o[1] / 1e6;
+    }
+    return 0;
+}
+
+void testEstimation()
+{
+    using qp::EstimationGrade;
+    qp::Random rng(5150);
+    for (int k = 0; k < qp::kEstimationKindCount; ++k) {
+        const auto kind = static_cast<qp::EstimationKind>(k);
+        bool finite = true, answers = true, texts = true, awkward = true, roots = true, tiers = true;
+        std::string example;
+        for (int i = 0; i < 500; ++i) {
+            const qp::EstimationProblem p = qp::generateEstimationProblem(rng, kind);
+            finite = finite && std::isfinite(p.answer) && p.answer > 0;
+            const double expected = estimationAnswerFor(p);
+            answers = answers && std::abs(expected - p.answer) <= 1e-9 * std::abs(expected);
+            if (estimationTextFor(p) != p.text) {
+                texts = false;
+                example = p.text + " vs " + estimationTextFor(p);
+            }
+            // Whole-number operands (the Growth rate and years aside) are never multiples of ten.
+            for (std::size_t j = 0; j < p.operands.size(); ++j) {
+                const double v = p.operands[j];
+                if (kind == qp::EstimationKind::Growth && j > 0)
+                    continue;
+                if (v == std::floor(v) && static_cast<long long>(v) % 10 == 0)
+                    awkward = false;
+            }
+            if (kind == qp::EstimationKind::SquareRoot) {
+                const long long n = static_cast<long long>(p.operands[0]);
+                const long long r = static_cast<long long>(std::llround(std::sqrt(static_cast<double>(n))));
+                roots = roots && r * r != n;
+            }
+            tiers = tiers && p.tier == qp::estimationKindTier(kind) && p.kind == kind && !p.tip.empty()
+                    && p.percent == (kind == qp::EstimationKind::RatioPercent);
+        }
+        const std::string name = qp::estimationKindName(kind);
+        check(finite, "estimation " + name + ": answers finite and positive");
+        check(answers, "estimation " + name + ": answer from the operands");
+        check(texts, "estimation " + name + ": text from the operands (" + example + ")");
+        check(awkward, "estimation " + name + ": no round operands");
+        check(roots, "estimation " + name + ": no perfect squares");
+        check(tiers, "estimation " + name + ": tier, kind, tip and percent flag");
+    }
+    check(qp::estimationKindTier(qp::EstimationKind::PercentOf) == 1 && qp::estimationKindTier(qp::EstimationKind::SquareRoot) == 2
+              && qp::estimationKindTier(qp::EstimationKind::Growth) == 3,
+          "estimation tiers");
+
+    check(qp::gradeEstimation(1000, 1049) == EstimationGrade::Right && qp::gradeEstimation(1000, 950) == EstimationGrade::Right,
+          "within 5% is right");
+    check(qp::gradeEstimation(1000, 1051) == EstimationGrade::Close && qp::gradeEstimation(1000, 1149) == EstimationGrade::Close,
+          "within 15% is close");
+    check(qp::gradeEstimation(1000, 1151) == EstimationGrade::Wrong && qp::gradeEstimation(1000, -1000) == EstimationGrade::Wrong,
+          "beyond 15% is wrong");
+    check(qp::estimationPoints(EstimationGrade::Right) == 1 && qp::estimationPoints(EstimationGrade::Close) == 0.5
+              && qp::estimationPoints(EstimationGrade::Wrong) == 0,
+          "estimation points");
+    check(std::abs(qp::estimationError(200, 230) - 0.15) < 1e-12 && qp::estimationError(0, 1) == 1e9, "estimation error");
+    check(qp::formatEstimationNumber(18283) == "18,283" && qp::formatEstimationNumber(0.4375) == "0.438"
+              && qp::formatEstimationNumber(12.5) == "12.5" && qp::formatEstimationNumber(-3) == "\xE2\x88\x92" "3"
+              && qp::formatEstimationNumber(1234567.4) == "1,234,567" && qp::formatEstimationNumber(999) == "999"
+              && qp::formatEstimationNumber(2.5) == "2.5" && qp::formatEstimationNumber(0) == "0",
+          "formatEstimationNumber");
+
+    // A run: six tier-1 problems, eight tier-2, then tiers 2 and 3; no kind twice in a row, no text twice.
+    const auto playRun = [](std::uint64_t seed) {
+        qp::Random r(seed);
+        qp::EstimationRun run;
+        std::vector<qp::EstimationProblem> problems;
+        for (int i = 0; i < 60; ++i)
+            problems.push_back(run.next(r));
+        return problems;
+    };
+    const auto problems = playRun(42);
+    bool schedule = true, alternate = true, fresh = true;
+    int third = 0;
+    std::set<std::string> seen;
+    for (std::size_t i = 0; i < problems.size(); ++i) {
+        const int t = problems[i].tier;
+        schedule = schedule && (i < 6 ? t == 1 : i < 14 ? t == 2 : t >= 2);
+        third += i >= 14 && t == 3 ? 1 : 0;
+        alternate = alternate && (i == 0 || problems[i].kind != problems[i - 1].kind);
+        fresh = fresh && seen.insert(problems[i].text).second;
+    }
+    check(schedule && third > 10 && third < 46, "estimation run tier schedule");
+    check(alternate, "estimation run never repeats a kind back to back");
+    check(fresh, "estimation run never repeats a problem");
+    const auto again = playRun(42);
+    bool same = again.size() == problems.size();
+    for (std::size_t i = 0; same && i < problems.size(); ++i)
+        same = again[i].text == problems[i].text && again[i].answer == problems[i].answer;
+    check(same, "estimation run is deterministic");
+
+    // Into the mistake deck.
+    qp::Random r2(77);
+    const qp::EstimationProblem p = qp::generateEstimationProblem(r2, qp::EstimationKind::Multiply);
+    const qp::DrillItem d = qp::drillFromEstimation(p);
+    check(d.game == "estimates" && d.kind == qp::DrillKind::Estimate && d.value == p.answer
+              && std::abs(d.tight - 0.05 * p.answer) < 1e-9 && std::abs(d.loose - 0.15 * p.answer) < 1e-9
+              && d.prompt.find(p.text) != std::string::npos && !d.explanation.empty(),
+          "drillFromEstimation");
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "%.6f", p.answer);
+    std::snprintf(buf + 32, 32, "%.6f", 1.1 * p.answer);
+    check(qp::gradeTyped(d, buf) == qp::DrillGrade::Correct && qp::gradeTyped(d, buf + 32) == qp::DrillGrade::Close,
+          "estimation drill grades typed answers");
+    qp::EstimationProblem ratio;
+    ratio.kind = qp::EstimationKind::RatioPercent;
+    ratio.text = "37 is what % of 100?";
+    ratio.answer = 37;
+    ratio.percent = true;
+    const qp::DrillItem rd = qp::drillFromEstimation(ratio);
+    check(rd.percent && qp::gradeTyped(rd, "37") == qp::DrillGrade::Correct && qp::gradeTyped(rd, "37%") == qp::DrillGrade::Correct
+              && rd.answer == "37%",
+          "percent estimation drill");
+}
+
+// The answer of a numeric Stats Sprint question worked out again from its data or parameters, and how far
+// the rounded value may be from it. Nothing for text questions.
+std::optional<std::pair<double, double>> statsExpected(const qp::StatsQuestion& q)
+{
+    using C = qp::StatsCategory;
+    const std::vector<double>& p = q.params;
+    const std::vector<double>& x = q.data;
+    const auto tail = [](double k) { return k == 1 ? 16.0 : k == 2 ? 2.5 : 0.15; };
+    const auto half = [](double k) { return k == 1 ? 34.0 : k == 2 ? 47.5 : 49.85; };
+    const auto mean = [&]() { double s = 0; for (double v : x) s += v; return s / static_cast<double>(x.size()); };
+    const auto squares = [&]() { const double m = mean(); double s = 0; for (double v : x) s += (v - m) * (v - m); return s; };
+    const double fine = 0.0051, coarse = 0.051;
+    const int v = q.variant;
+    switch (q.category) {
+    case C::Centre:
+        if (v == 0) return std::make_pair(mean(), fine);
+        if (v == 1) { std::vector<double> s = x; std::sort(s.begin(), s.end()); return std::make_pair((s[2] + s[3]) / 2, fine); }
+        if (v == 2) return std::make_pair((8 * p[0] - p[1]) / 7, fine);
+        return std::nullopt;
+    case C::Spread:
+        if (v == 0) return std::make_pair(squares() / 5, fine);
+        if (v == 1) return std::make_pair(std::sqrt(squares() / 8), fine);
+        if (v == 2) return std::make_pair(std::abs(p[1]) * p[0], fine);
+        return std::make_pair(squares() / 4, fine);
+    case C::Combining:
+        if (v == 0) return std::make_pair(std::sqrt(p[0] * p[0] + p[1] * p[1]), fine);
+        if (v == 1 || v == 4) return std::make_pair(std::sqrt(p[0] * p[0] + p[1] * p[1] + 2 * p[2] * p[0] * p[1]), coarse);
+        if (v == 2) return std::make_pair(p[0] / std::sqrt(p[1]), fine);
+        if (v == 3) return std::make_pair(p[0] * std::sqrt(p[1]), fine);
+        return std::make_pair(std::sqrt(p[0] * p[1] * p[0] * p[1] + (1 - p[0]) * p[2] * (1 - p[0]) * p[2]), coarse);
+    case C::Regression:
+        if (v == 0) return std::make_pair(p[0] * p[2] / p[1], fine);
+        if (v == 1) return std::make_pair(100 * p[0] * p[0], fine);
+        if (v == 2) return std::make_pair(p[1] + p[2] * (p[3] - p[0]), fine);
+        if (v == 3) return std::make_pair(p[1] * p[2] > 0 ? p[0] : -p[0], fine);
+        if (v == 4) return std::make_pair(p[0] / p[1], fine);
+        return std::make_pair(p[0] * p[1] * p[2], fine);
+    case C::Normal:
+        if (v == 0) return std::make_pair(tail(p[0]), fine);
+        if (v == 1) return std::make_pair((p[2] - p[0]) / p[1], fine);
+        if (v == 2) return std::make_pair(half(p[0]) + half(p[1]), fine);
+        if (v == 3) return std::make_pair(p[0] + p[2] * p[1], fine);
+        {
+            const double z = (p[0] + p[2]) / std::sqrt(p[1] * p[1] + p[3] * p[3]);
+            const double k = std::round(std::abs(z));
+            if (std::abs(std::abs(z) - k) > 1e-9 || (k != 1 && k != 2))
+                return std::make_pair(-1.0, 0.0);
+            return std::make_pair(z > 0 ? 100 - tail(k) : tail(k), fine);
+        }
+    case C::Distributions:
+        if (v == 0) return std::make_pair(p[2] > 0 ? p[0] * p[1] : p[0] * p[1] * (1 - p[1]), fine);
+        if (v == 1) return std::make_pair(p[1] > 0 ? std::sqrt(p[0]) : p[0], fine);
+        if (v == 2) return std::make_pair((p[1] - p[0]) * (p[1] - p[0]) / 12, fine);
+        if (v == 3) return std::make_pair(60 / p[0], fine);
+        return std::make_pair(p[1] > 0 ? p[0] - 1 : p[0], fine);
+    case C::Sampling:
+        if (v == 0) return std::make_pair(2 * p[0] / std::sqrt(p[1]), fine);
+        if (v == 1) return std::make_pair((2 * p[0] / p[1]) * (2 * p[0] / p[1]), fine);
+        if (v == 2) return std::make_pair(p[1] * p[1] * p[0], fine);
+        if (v == 3) return std::make_pair(100 * std::sqrt(p[0] * (1 - p[0]) / p[1]), fine);
+        return std::make_pair((p[1] - p[0] / 2) / (std::sqrt(p[0]) / 2), fine);
+    case C::TradingStats:
+        if (v == 0 || v == 2) return std::make_pair(16 * p[0], fine);
+        if (v == 1) return std::make_pair(p[0] / 16, fine);
+        if (v == 3) return std::make_pair(2.24 * p[0], fine);
+        if (v == 4) return std::make_pair(p[0] * p[1] / 100 / std::sqrt(12.0), coarse);
+        if (v == 5) return std::make_pair(tail(p[0]), fine);
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+bool endsWith(const std::string& s, const std::string& tail)
+{
+    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+}
+
+void testStatsSprint()
+{
+    qp::Random rng(2718);
+    for (int c = 0; c < qp::kStatsCategoryCount; ++c) {
+        const auto category = static_cast<qp::StatsCategory>(c);
+        for (int v = 0; v < qp::statsVariantCount(category); ++v) {
+            bool ok = true, suffixes = true, recomputed = true, shown = true, kinds = true;
+            std::string example;
+            for (int i = 0; i < 200; ++i) {
+                const auto q = qp::generateStatsQuestion(rng, category, v);
+                bool good = q.variant == v && q.category == category && q.tier == qp::statsCategoryTier(category)
+                            && q.choices.size() == 5 && q.correct >= 0 && q.correct < 5
+                            && q.choices[static_cast<std::size_t>(q.correct)] == q.answer && !q.text.empty() && !q.explanation.empty();
+                for (std::size_t a = 0; good && a < q.choices.size(); ++a)
+                    for (std::size_t b = a + 1; b < q.choices.size(); ++b)
+                        good = good && q.choices[a] != q.choices[b];
+                if (!good && example.empty())
+                    example = q.text;
+                ok = ok && good;
+                const auto expected = statsExpected(q);
+                kinds = kinds && expected.has_value() == std::isfinite(q.value);
+                if (std::isfinite(q.value)) {
+                    suffixes = suffixes && q.answer == qp::formatStatsNumber(q.value) + q.suffix;
+                    for (const std::string& choice : q.choices)
+                        suffixes = suffixes && (q.suffix.empty() ? !endsWith(choice, "%") : endsWith(choice, q.suffix));
+                }
+                if (expected && std::abs(expected->first - q.value) > expected->second) {
+                    recomputed = false;
+                    example = q.text + " (" + q.answer + ")";
+                }
+                for (double d : q.data)
+                    shown = shown && q.text.find(qp::formatStatsNumber(d)) != std::string::npos;
+            }
+            const std::string name = std::string(qp::statsCategoryName(category)) + " v" + std::to_string(v);
+            check(ok, "stats " + name + ": five distinct choices, answer in place (" + example + ")");
+            check(kinds, "stats " + name + ": numeric value exactly when the answer is a number");
+            check(suffixes, "stats " + name + ": answer is the value, same suffix on every choice");
+            check(recomputed, "stats " + name + ": answer recomputed from the data or parameters (" + example + ")");
+            check(shown, "stats " + name + ": every data value is in the question");
+        }
+    }
+
+    const auto paperOf = [](std::uint64_t seed) {
+        qp::Random r(seed);
+        return qp::generateStatsPaper(r, 20);
+    };
+    bool tiers = true, fresh = true;
+    for (std::uint64_t seed = 1; seed <= 50; ++seed) {
+        const auto paper = paperOf(seed);
+        tiers = tiers && paper.size() == 20;
+        std::set<std::string> texts;
+        std::set<std::pair<int, int>> templates;
+        for (std::size_t i = 0; i < paper.size(); ++i) {
+            tiers = tiers && paper[i].tier == (i < 6 ? 1 : i < 14 ? 2 : 3);
+            fresh = fresh && texts.insert(paper[i].text).second
+                    && templates.insert({static_cast<int>(paper[i].category), paper[i].variant}).second;
+        }
+    }
+    check(tiers, "stats paper: 6 / 8 / 6 by tier");
+    check(fresh, "stats paper: no text or template twice");
+    const auto a = paperOf(99), b = paperOf(99);
+    bool same = a.size() == b.size();
+    for (std::size_t i = 0; same && i < a.size(); ++i)
+        same = a[i].text == b[i].text && a[i].choices == b[i].choices && a[i].correct == b[i].correct;
+    check(same, "stats paper is deterministic");
+    check(qp::formatStatsNumber(-2.5) == "\xE2\x88\x92" "2.5" && qp::formatStatsNumber(16) == "16" && qp::formatStatsNumber(0.149) == "0.15",
+          "formatStatsNumber");
+
+    const qp::DrillItem d = qp::drillFromStats(a[0]);
+    check(d.game == "stats" && d.kind == qp::DrillKind::Choice && qp::gradeChoice(d, a[0].correct) == qp::DrillGrade::Correct
+              && qp::gradeChoice(d, (a[0].correct + 1) % 5) == qp::DrillGrade::Wrong && d.choices == a[0].choices,
+          "drillFromStats");
+}
+
+void testMatrix()
+{
+    using qp::MatrixFigure;
+    using qp::MatrixRule;
+    const auto values = [](const std::array<MatrixFigure, 9>& cells, int a) {
+        std::array<int, 9> v{};
+        for (std::size_t i = 0; i < 9; ++i)
+            v[i] = qp::matrixAttribute(cells[i], a);
+        return v;
+    };
+    qp::Random rng(31337);
+    for (int tier = 1; tier <= 3; ++tier) {
+        bool choicesOk = true, solved = true, varying = true, turning = true, domains = true, latin = true, explained = true;
+        for (int i = 0; i < 300; ++i) {
+            const qp::MatrixPuzzle p = qp::generateMatrixPuzzle(rng, tier);
+            bool good = p.tier == tier && p.choices.size() == 5 && p.correct >= 0 && p.correct < 5
+                        && p.choices[static_cast<std::size_t>(p.correct)] == p.cells[8];
+            for (std::size_t a = 0; good && a < p.choices.size(); ++a)
+                for (std::size_t b = a + 1; b < p.choices.size(); ++b)
+                    good = good && p.choices[a] != p.choices[b];
+            choicesOk = choicesOk && good;
+            int changing = 0;
+            for (int a = 0; a < qp::kMatrixAttributeCount; ++a) {
+                const auto v = values(p.cells, a);
+                std::array<int, 8> known{};
+                std::copy(v.begin(), v.begin() + 8, known.begin());
+                const std::vector<int> predicted = qp::predictAttribute(known, qp::matrixAttributeDomain(a), a);
+                solved = solved && predicted.size() == 1 && predicted[0] == v[8];
+                const bool constant = std::all_of(v.begin(), v.end(), [&](int x) { return x == v[0]; });
+                changing += constant ? 0 : 1;
+                const int lo = a == 1 ? 1 : 0;
+                for (const auto& f : p.choices) {
+                    const int x = qp::matrixAttribute(f, a);
+                    domains = domains && x >= lo && x < lo + qp::matrixAttributeDomain(a);
+                }
+                for (int x : v)
+                    domains = domains && x >= lo && x < lo + qp::matrixAttributeDomain(a);
+                if (a == 4 && !constant) {
+                    const auto shapes = values(p.cells, 0);
+                    turning = turning && std::all_of(shapes.begin(), shapes.end(), [](int s) { return s == 2; });
+                }
+                if (p.rules[static_cast<std::size_t>(a)] == MatrixRule::Latin)
+                    for (std::size_t k = 0; k < 3; ++k)
+                        latin = latin && v[3 * k] != v[3 * k + 1] && v[3 * k + 1] != v[3 * k + 2] && v[3 * k] != v[3 * k + 2]
+                                && v[k] != v[k + 3] && v[k + 3] != v[k + 6] && v[k] != v[k + 6];
+                varying = varying && (p.rules[static_cast<std::size_t>(a)] == MatrixRule::Constant) == constant;
+            }
+            varying = varying && changing == tier;
+            explained = explained && static_cast<int>(p.explanation.size()) == tier + 1;
+        }
+        const std::string t = "matrix tier " + std::to_string(tier);
+        check(choicesOk, t + ": five distinct choices, the answer in place");
+        check(solved, t + ": every attribute has exactly one prediction, the answer's");
+        check(varying, t + ": exactly `tier` attributes change, as the rules say");
+        check(turning, t + ": only triangles turn");
+        check(domains, t + ": values in range");
+        check(latin, t + ": Latin rows and columns hold three different values");
+        check(explained, t + ": one explanation line per rule and one for the rest");
+    }
+
+    // The solver, one family at a time (counts unless noted).
+    const auto predict = [](std::array<int, 8> k, int attribute) {
+        return qp::predictAttribute(k, qp::matrixAttributeDomain(attribute), attribute);
+    };
+    check(predict({1, 2, 3, 1, 2, 3, 1, 2}, 1) == std::vector<int>{3}, "matrix solver: rows 1 2 3 three times give 3 only");
+    check(predict({2, 2, 2, 2, 2, 2, 2, 2}, 1) == std::vector<int>{2}, "matrix solver: constant");
+    check(predict({0, 0, 0, 3, 3, 3, 1, 1}, 0) == std::vector<int>{1}, "matrix solver: same along each row");
+    check(predict({0, 4, 2, 0, 4, 2, 0, 4}, 0) == std::vector<int>{2}, "matrix solver: same down each column");
+    check(predict({0, 1, 2, 1, 2, 0, 2, 0}, 2) == std::vector<int>{1}, "matrix solver: Latin, s = +1");
+    check(predict({0, 1, 2, 2, 0, 1, 1, 2}, 3) == std::vector<int>{0}, "matrix solver: Latin, s = -1");
+    check(predict({1, 2, 3, 2, 3, 4, 1, 2}, 1) == std::vector<int>{3}, "matrix solver: steps along rows");
+    check(predict({4, 4, 4, 3, 3, 3, 2, 2}, 1) == std::vector<int>{2}, "matrix solver: steps down columns");
+    check(predict({1, 1, 2, 2, 1, 3, 1, 3}, 1) == std::vector<int>{4}, "matrix solver: row sums");
+    check(predict({3, 0, 1, 1, 2, 3, 2, 3}, 4) == std::vector<int>{0}, "matrix solver: turning wraps round");
+    check(predict({1, 2, 1, 3, 2, 1, 4, 4}, 1).empty(), "matrix solver: no rule fits");
+
+    const auto paperOf = [](std::uint64_t seed) {
+        qp::Random r(seed);
+        return qp::generateMatrixPaper(r, 15);
+    };
+    bool levels = true, distinct = true;
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        const auto paper = paperOf(seed);
+        levels = levels && paper.size() == 15;
+        std::set<std::vector<int>> grids;
+        for (std::size_t i = 0; i < paper.size(); ++i) {
+            levels = levels && paper[i].tier == static_cast<int>(i / 5) + 1;
+            std::vector<int> key;
+            for (const auto& f : paper[i].cells)
+                for (int a = 0; a < qp::kMatrixAttributeCount; ++a)
+                    key.push_back(qp::matrixAttribute(f, a));
+            distinct = distinct && grids.insert(key).second;
+        }
+    }
+    check(levels, "matrix paper: five puzzles at each level, in order");
+    check(distinct, "matrix paper: no grid twice");
+    const auto a = paperOf(7), b = paperOf(7);
+    bool same = a.size() == b.size();
+    for (std::size_t i = 0; same && i < a.size(); ++i)
+        same = a[i].cells == b[i].cells && a[i].choices == b[i].choices && a[i].correct == b[i].correct;
+    check(same, "matrix paper is deterministic");
+    check(std::string(qp::matrixShapeName(3)) == "diamond", "matrix shape names");
+}
+
 } // namespace
 
 int main()
@@ -2427,15 +2856,18 @@ int main()
     testEightyVariants();
     testSequences();
     testSequenceKinds();
+    testEstimation();
     testProbability();
     testProbabilityKinds();
     testMarket();
     testEtfSim();
     testOptions();
     testOptionsVariants();
+    testStatsSprint();
     testBetting();
     testBettingKinds();
     testMultitask();
+    testMatrix();
     testOrderBook();
     testBookVariants();
     testBookHalfwayChoices();

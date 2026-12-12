@@ -1,4 +1,4 @@
-"""Generates the Toilet Prep app icon: a gold "13" on a blue background.
+"""Generates the Toilet Trading app icon: a gold "13" on a blue background.
 
 Usage: python3 tools/make_icon.py /path/to/DejaVuSans-Bold.ttf
 Writes Android launcher icons (legacy, round and adaptive) under app/android/res, the iOS icon under

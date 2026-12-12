@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Qt 6.8 manifest template with the launcher icon added and the app name set to Toilet Prep
+<!-- Qt 6.8 manifest template with the launcher icon added and the app name set to Toilet Trading
      (the package name stays io.github.quantprep, so installs upgrade in place). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.qtproject.example"
@@ -16,7 +16,7 @@
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
         android:hardwareAccelerated="true"
-        android:label="Toilet Prep"
+        android:label="Toilet Trading"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:requestLegacyExternalStorage="true"

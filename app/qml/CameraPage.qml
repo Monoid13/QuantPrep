@@ -70,7 +70,7 @@ Page {
             color: Theme.text
             text: page.error !== "" ? page.error
                   : permission.status === Qt.PermissionStatus.Denied
-                    ? "Camera access is off for Toilet Prep. Turn it on in the phone's Settings, or add a photo from your library instead."
+                    ? "Camera access is off for Toilet Trading. Turn it on in the phone's Settings, or add a photo from your library instead."
                   : devices.videoInputs.length === 0 ? "No camera found on this device."
                   : "Waiting for camera access…"
         }

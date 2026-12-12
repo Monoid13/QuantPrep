@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 // Every game and destination on the Practice tab, in launcher order. `section` is empty for the two at the top
-// (they still show up in a search). `statsKeys` are the StatsStore keys a game records its scores under.
+// (they have their own cards). `statsKeys` are the StatsStore keys a game records its scores under.
 QtObject {
     readonly property var games: [
         { key: "daily", name: "Daily Workout", glyph: "☀", tint: Theme.accent, section: "", tag: "DAILY",
@@ -27,11 +27,22 @@ QtObject {
           tag: "TEST", page: "QuizPage", props: { kind: "sequences" }, keywords: "next term puzzle",
           statsKeys: ["sequences"],
           subtitle: "20 next-term puzzles in 10 minutes: second differences, interleaving, recurrences." },
+        { key: "estimates", name: "Quick Estimates", glyph: "≈×", tint: Theme.warning, section: "MENTAL MATHS",
+          tag: "ESTIMATE", page: "EstimatePage", keywords: "approximate rounding products ratios percent tolerance",
+          statsKeys: ["estimates"],
+          subtitle: "Three minutes of rough maths: products, quotients, percentages, roots and growth. "
+                    + "Within 5% scores a point." },
         { key: "probability", name: "Probability & EV", glyph: "%", tint: Theme.warning,
           section: "PROBABILITY & RISK", tag: "ESTIMATE", page: "QuizPage", props: { kind: "probability" },
           keywords: "expected value odds",
           statsKeys: ["probability"],
           subtitle: "Probability and expected-value questions: half need the exact answer, half a good estimate." },
+        { key: "stats", name: "Stats Sprint", glyph: "σ", tint: Theme.blue, section: "PROBABILITY & RISK",
+          tag: "STATS", page: "StatsSprintPage",
+          keywords: "statistics mean variance correlation regression normal confidence sharpe",
+          statsKeys: ["stats"],
+          subtitle: "20 statistics questions in 10 minutes: variance, correlation, regression, the normal curve, "
+                    + "confidence intervals and annualising volatility." },
         { key: "balloons", name: "Balloon Risk", glyph: "◉", tint: Theme.danger, section: "PROBABILITY & RISK",
           tag: "RISK", page: "BalloonPage", keywords: "pump pop bank",
           statsKeys: ["balloons-hidden"],
@@ -80,7 +91,12 @@ QtObject {
           tag: "ASSESSMENT", page: "MultitaskPage", keywords: "multitask multitasking gauges letters",
           statsKeys: ["multitask"],
           subtitle: "Three minutes of multitasking: check equations while keeping drifting gauges in their "
-                    + "bands, then catch the target letter too." }
+                    + "bands, then catch the target letter too." },
+        { key: "matrix", name: "Pattern Matrix", glyph: "▲●", tint: Theme.orange, section: "GAMES",
+          tag: "ASSESSMENT", page: "MatrixPage", keywords: "abstract reasoning logic shapes puzzle inductive",
+          statsKeys: ["matrix"],
+          subtitle: "15 picture puzzles in 10 minutes: find the rule in a 3 × 3 grid of shapes and pick the "
+                    + "missing one." }
     ]
 
     function find(key) {

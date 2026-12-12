@@ -34,7 +34,7 @@ Page {
             return
         }
         const result = Backup.exportToDocuments()
-        showBackupResult(result, "Saved to Files › On My iPhone › Toilet Prep: " + result.summary + ".")
+        showBackupResult(result, "Saved to Files › On My iPhone › Toilet Trading: " + result.summary + ".")
     }
 
     FileDialog {
@@ -42,7 +42,7 @@ Page {
         title: "Save backup"
         fileMode: FileDialog.SaveFile
         defaultSuffix: "json"
-        nameFilters: ["Toilet Prep backup (*.json)"]
+        nameFilters: ["Toilet Trading backup (*.json)"]
         currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
         selectedFile: currentFolder + "/" + Backup.suggestedFileName()
         onAccepted: {
@@ -55,7 +55,7 @@ Page {
         id: importDialog
         title: "Choose a backup"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["Toilet Prep backup (*.json)", "All files (*)"]
+        nameFilters: ["Toilet Trading backup (*.json)", "All files (*)"]
         currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
         onAccepted: {
             const info = Backup.inspect(selectedFile)
@@ -85,7 +85,7 @@ Page {
             wrapMode: Text.WordWrap
             text: !page.pendingImport ? ""
                   : "Backup from " + (page.pendingImport.created || "an unknown date")
-                    + (page.pendingImport.app ? " (Toilet Prep " + page.pendingImport.app + ")" : "") + ":\n"
+                    + (page.pendingImport.app ? " (Toilet Trading " + page.pendingImport.app + ")" : "") + ":\n"
                     + page.pendingImport.summary + ".\n\n"
                     + "This replaces everything on this device: questions, notes, photos, scores and settings. "
                     + "A safety copy of your current data is kept, so you can undo it."
@@ -305,7 +305,7 @@ Page {
                     Layout.fillWidth: true
                     spacing: 2
                     Label {
-                        text: "Toilet Prep " + AppSettings.version
+                        text: "Toilet Trading " + AppSettings.version
                         font.pixelSize: Theme.fontTitle
                         font.bold: true
                     }
