@@ -1,5 +1,6 @@
 #include "backup.h"
 
+#include "appsettings.h"
 #include "mistakedeck.h"
 #include "pokerdata.h"
 #include "questionbank.h"
@@ -309,4 +310,5 @@ void Backup::reloadEverything()
     }
     PokerData::instance()->reload();
     MistakeDeck::instance()->reload();
+    AppSettings::instance()->reload();
 }

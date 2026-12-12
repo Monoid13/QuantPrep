@@ -1,0 +1,54 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// A wrapping row of Material filter chips; one is selected at a time.
+Flow {
+    id: chips
+    property var model: []
+    property int currentIndex: -1
+    signal activated(int index)
+
+    Layout.fillWidth: true
+    spacing: 8
+
+    Repeater {
+        model: chips.model
+        AbstractButton {
+            id: chip
+            required property int index
+            required property var modelData
+            readonly property bool selected: index === chips.currentIndex
+            // 36 px chip in a 48 px touch target.
+            implicitHeight: Theme.tapTarget
+            implicitWidth: chipLabel.implicitWidth + 32
+            focusPolicy: Qt.NoFocus
+            Accessible.name: String(modelData)
+            Accessible.checkable: true
+            Accessible.checked: selected
+            onClicked: {
+                chips.currentIndex = index
+                chips.activated(index)
+            }
+
+            background: Rectangle {
+                y: (chip.height - height) / 2
+                width: chip.width
+                height: 36
+                radius: 8
+                color: chip.selected ? Theme.tint(Theme.accent, 0.18) : (chip.down ? Theme.surfaceHigh : "transparent")
+                border.width: 1
+                border.color: chip.selected ? Theme.tint(Theme.accent, 0.5) : Theme.border
+            }
+            contentItem: Label {
+                id: chipLabel
+                text: (chip.selected ? "✓ " : "") + chip.modelData
+                color: chip.selected ? Theme.accent : Theme.text
+                font.pixelSize: Theme.fontBody
+                font.bold: chip.selected
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+    }
+}

@@ -1,0 +1,85 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// The top of every game's set-up screen: the game's icon (as on the Home tile), what it is about, then the
+// best, average and games-played tiles once there are scores.
+ColumnLayout {
+    id: gameHeader
+    property string gameKey: ""
+    // StatsStore key for the tiles; empty hides them.
+    property string statsKey: ""
+    property string headline: ""
+    property string description: ""
+    property var format: v => v.toFixed(0)
+    property var formatAverage: v => v.toFixed(1)
+
+    readonly property var game: GameCatalog.find(gameKey)
+    // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
+    readonly property bool hasScores: statsKey !== "" && StatsStore.revision >= 0 && StatsStore.hasScores(statsKey)
+
+    Layout.fillWidth: true
+    spacing: 12
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 14
+
+        AppIcon {
+            Layout.alignment: Qt.AlignTop
+            size: 52
+            glyph: gameHeader.game ? gameHeader.game.glyph : ""
+            tint: gameHeader.game ? gameHeader.game.tint : Theme.accent
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
+            spacing: 4
+            Label {
+                Layout.fillWidth: true
+                visible: gameHeader.headline !== ""
+                text: gameHeader.headline
+                color: Theme.text
+                font.pixelSize: Theme.fontHeadline
+                font.bold: true
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: gameHeader.description !== ""
+                text: gameHeader.description
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontBody
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        visible: gameHeader.hasScores
+        spacing: 8
+        StatTile {
+            label: "Best"
+            value: gameHeader.hasScores ? gameHeader.format(StatsStore.best(gameHeader.statsKey)) : ""
+            valueColor: gameHeader.game ? gameHeader.game.tint : Theme.accent
+        }
+        StatTile {
+            label: "Avg (last 10)"
+            value: gameHeader.hasScores ? gameHeader.formatAverage(StatsStore.average(gameHeader.statsKey, 10)) : ""
+        }
+        StatTile {
+            label: "Played"
+            value: gameHeader.hasScores ? String(StatsStore.plays(gameHeader.statsKey)) : ""
+        }
+    }
+
+    Label {
+        Layout.fillWidth: true
+        visible: gameHeader.statsKey !== "" && !gameHeader.hasScores
+        text: "No scores yet. Your best, average and games played will show here."
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontBodySmall
+        wrapMode: Text.WordWrap
+    }
+}

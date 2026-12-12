@@ -21,7 +21,26 @@ QtObject {
     readonly property color highlightInk: "#10141C"
     readonly property color selection: "#3B6EA8"
 
-    readonly property int radius: 14
+    // Paper-white for cards and dice drawn on the dark theme.
+    readonly property color paper: "#F4F1EA"
+
+    // Corner radii: cards, small controls (fields, tiles), large cards and bottom sheets.
+    readonly property int radius: 16
+    readonly property int radiusSmall: 12
+    readonly property int radiusLarge: 20
+    readonly property int radiusSheet: 28
+    // The minimum height of anything you tap.
+    readonly property int tapTarget: 48
+
+    // Type scale (pixel sizes).
+    readonly property int fontDisplay: 56
+    readonly property int fontHeadline: 22
+    readonly property int fontTitle: 17
+    readonly property int fontBody: 14
+    readonly property int fontBodySmall: 13
+    readonly property int fontLabel: 12
+    readonly property int fontCaption: 11
+
     readonly property int gutter: 16
     // Content stops growing past this width on tablets, foldables and desktop windows.
     readonly property int maxContentWidth: 640
