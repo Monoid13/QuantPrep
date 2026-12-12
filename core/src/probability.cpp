@@ -127,18 +127,23 @@ ProbabilityQuestion exactValue(std::string text, double v, std::string explanati
     return q;
 }
 
-// Estimates: roughly right is enough; full marks within a few percentage points.
-ProbabilityQuestion estimatePercent(std::string text, double p, std::string explanation, std::string topic,
-                                    double tight = 2.5, double loose = 6.0)
+// Estimates: a sensible estimate gets full marks. Within 20% of the answer (at least 5 percentage points)
+// is full marks, within 40% (at least 10 points) half.
+ProbabilityQuestion estimatePercent(std::string text, double p, std::string explanation, std::string topic)
 {
-    ProbabilityQuestion q = percentQuestion(std::move(text), p, std::move(explanation), "Estimate \xC2\xB7 " + topic, tight, loose);
+    const double answer = p * 100.0;
+    ProbabilityQuestion q = percentQuestion(std::move(text), p, std::move(explanation), "Estimate \xC2\xB7 " + topic,
+                                            std::max(5.0, 0.20 * answer), std::max(10.0, 0.40 * answer));
     q.estimate = true;
     return q;
 }
 
+// Within 10% (at least 0.05) full marks, within 25% (at least 0.15) half.
 ProbabilityQuestion estimateValue(std::string text, double v, std::string explanation, std::string topic)
 {
-    ProbabilityQuestion q = valueQuestion(std::move(text), v, std::move(explanation), "Estimate \xC2\xB7 " + topic, 0.05, 0.12);
+    ProbabilityQuestion q = valueQuestion(std::move(text), v, std::move(explanation), "Estimate \xC2\xB7 " + topic, 0.10, 0.25);
+    q.tight = std::max(0.05, std::abs(v) * 0.10);
+    q.loose = std::max(0.15, std::abs(v) * 0.25);
     q.estimate = true;
     return q;
 }
@@ -148,8 +153,24 @@ std::string n2s(long long v)
     return std::to_string(v);
 }
 
-constexpr int kExactKinds = 10;
-constexpr int kEstimateKinds = 10;
+constexpr int kExactKinds = 20;
+constexpr int kEstimateKinds = 20;
+
+// Ways three dice total `k`.
+int threeDiceWays(int k)
+{
+    int ways = 0;
+    for (int a = 1; a <= 6; ++a)
+        for (int b = 1; b <= 6; ++b)
+            for (int c = 1; c <= 6; ++c)
+                ways += a + b + c == k ? 1 : 0;
+    return ways;
+}
+
+std::string frac(long long num, long long den)
+{
+    return n2s(num) + "/" + n2s(den);
+}
 
 ProbabilityQuestion exactQuestion(Random& rng, int kind)
 {
@@ -231,13 +252,154 @@ ProbabilityQuestion exactQuestion(Random& rng, int kind)
         return exactValue("Roll " + n2s(n) + " fair dice. Variance of the total?", var,
                           "One die has variance 35/12; independent variances add: " + n2s(n) + " \xC3\x97 35/12 = " + fmt(var, 3), "Expectation");
     }
-    default: { // first to roll the top face
+    case 9: { // first to roll the top face
         const int sides = rng.pick(std::vector<int>{2, 4, 6, 8, 10});
         const double p = static_cast<double>(sides) / (2 * sides - 1);
         return exactPercent("You and a friend take turns rolling a fair " + n2s(sides) + "-sided die; the first to roll a "
                             + n2s(sides) + " wins. You go first. Chance you win?",
                             p, "p = s / (1 " + kMinus + " (1 " + kMinus + " s)\xC2\xB2) with s = 1/" + n2s(sides) + ", which is "
                                + n2s(sides) + "/" + n2s(2 * sides - 1) + " = " + pct(p), "Games");
+    }
+    case 10: { // three dice total
+        const int k = rng.uniformInt(4, 17);
+        const int ways = threeDiceWays(k);
+        return exactPercent("Roll three fair dice. Chance the total is exactly " + n2s(k) + "?", ways / 216.0,
+                            n2s(ways) + " of the 216 outcomes give " + n2s(k) + ": " + frac(ways, 216) + " = " + pct(ways / 216.0), "Dice");
+    }
+    case 11: { // a double, given a high total
+        const int k = rng.uniformInt(6, 11);
+        int total = 0, doubles = 0;
+        for (int a = 1; a <= 6; ++a)
+            for (int b = 1; b <= 6; ++b)
+                if (a + b >= k) {
+                    ++total;
+                    doubles += a == b ? 1 : 0;
+                }
+        return exactPercent("Roll two fair dice. Given the total is at least " + n2s(k) + ", chance it is a double?",
+                            static_cast<double>(doubles) / total,
+                            n2s(total) + " outcomes total " + n2s(k) + " or more, and " + n2s(doubles) + " of them are doubles: "
+                                + frac(doubles, total) + " = " + pct(static_cast<double>(doubles) / total), "Dice");
+    }
+    case 12: { // two balls from an urn
+        const int r = rng.uniformInt(2, 8);
+        const int b = rng.uniformInt(2, 8);
+        const int which = rng.uniformInt(0, 2);
+        const int n = r + b;
+        const int pairs = n * (n - 1);
+        const std::string urn = "An urn holds " + n2s(r) + " red and " + n2s(b) + " blue balls. Draw two without replacement. ";
+        if (which == 0)
+            return exactPercent(urn + "Chance both are red?", static_cast<double>(r * (r - 1)) / pairs,
+                                n2s(r) + "/" + n2s(n) + " \xC3\x97 " + n2s(r - 1) + "/" + n2s(n - 1) + " = " + pct(static_cast<double>(r * (r - 1)) / pairs), "Urns");
+        if (which == 1)
+            return exactPercent(urn + "Chance of one of each colour?", 2.0 * r * b / pairs,
+                                "Red then blue or blue then red: 2 \xC3\x97 " + n2s(r) + " \xC3\x97 " + n2s(b) + " / (" + n2s(n) + " \xC3\x97 "
+                                    + n2s(n - 1) + ") = " + pct(2.0 * r * b / pairs), "Urns");
+        const double same = static_cast<double>(r * (r - 1) + b * (b - 1)) / pairs;
+        return exactPercent(urn + "Chance they are the same colour?", same,
+                            "Both red or both blue: (" + n2s(r * (r - 1)) + " + " + n2s(b * (b - 1)) + ") / " + n2s(pairs) + " = " + pct(same), "Urns");
+    }
+    case 13: { // paid the square of a die
+        const int s = rng.pick(std::vector<int>{4, 6, 8, 10, 12, 20});
+        const double v = (s + 1.0) * (2.0 * s + 1.0) / 6.0;
+        return exactValue("You win $f\xC2\xB2, where f is the face of a fair " + n2s(s) + "-sided die. Fair value of the game?", v,
+                          "E[f\xC2\xB2] = (1\xC2\xB2 + ... + s\xC2\xB2)/s = (s + 1)(2s + 1)/6 = " + fmt(v, 3), "Expectation");
+    }
+    case 14: { // rolls until a high face
+        const int s = rng.pick(std::vector<int>{6, 8, 10, 12, 20});
+        const int k = rng.uniformInt(2, s);
+        const double e = static_cast<double>(s) / (s - k + 1);
+        return exactValue("Roll a fair " + n2s(s) + "-sided die until you get " + n2s(k) + " or more. Expected number of rolls?", e,
+                          "Each roll succeeds with chance " + frac(s - k + 1, s) + ", so on average " + frac(s, s - k + 1) + " = " + fmt(e, 3) + " rolls",
+                          "Expectation");
+    }
+    case 15: { // coins
+        if (rng.chance(0.5)) {
+            const int n = rng.uniformInt(4, 8);
+            const int k = rng.uniformInt(1, n - 1);
+            const double p = choose(n, k) / static_cast<double>(1LL << n);
+            return exactPercent("Flip " + n2s(n) + " fair coins. Chance of exactly " + n2s(k) + " heads?", p,
+                                "C(" + n2s(n) + "," + n2s(k) + ") / 2^" + n2s(n) + " = " + fmt(choose(n, k), 0) + "/" + n2s(1LL << n) + " = " + pct(p), "Coins");
+        }
+        const int n = rng.uniformInt(3, 6);
+        const double p = 1.0 / static_cast<double>((1LL << n) - 1);
+        return exactPercent("Flip " + n2s(n) + " fair coins. Given at least one is heads, chance all are heads?", p,
+                            "Of the " + n2s(1LL << n) + " outcomes, " + n2s((1LL << n) - 1) + " have a head and one is all heads: " + pct(p), "Coins");
+    }
+    case 16: { // all the cards alike
+        const int which = rng.uniformInt(0, 2);
+        if (which == 0) {
+            const int k = rng.uniformInt(2, 3);
+            const double p = choose(13, k) / choose(52, k);
+            return exactPercent("Deal " + n2s(k) + " cards from a shuffled deck. Chance all are hearts?", p,
+                                "C(13," + n2s(k) + ") / C(52," + n2s(k) + ") = " + pct(p), "Cards");
+        }
+        if (which == 1) {
+            const int k = rng.uniformInt(2, 4);
+            const double p = choose(26, k) / choose(52, k);
+            return exactPercent("Deal " + n2s(k) + " cards from a shuffled deck. Chance all are red?", p,
+                                "C(26," + n2s(k) + ") / C(52," + n2s(k) + ") = " + pct(p), "Cards");
+        }
+        const int k = rng.uniformInt(2, 5);
+        const double p = choose(48, k) / choose(52, k);
+        return exactPercent("Deal " + n2s(k) + " cards from a shuffled deck. Chance none is an ace?", p,
+                            "C(48," + n2s(k) + ") / C(52," + n2s(k) + ") = " + pct(p), "Cards");
+    }
+    case 17: { // linearity of expectation
+        const int which = rng.uniformInt(0, 5);
+        switch (which) {
+        case 0: {
+            const int k = rng.uniformInt(5, 26);
+            return exactValue("Deal " + n2s(k) + " cards from a shuffled deck. Expected number of aces?", 4.0 * k / 52,
+                              "Each card is an ace with chance 4/52, and expectations add: " + n2s(k) + " \xC3\x97 4/52 = " + fmt(4.0 * k / 52, 3), "Expectation");
+        }
+        case 1: {
+            const int n = rng.pick(std::vector<int>{9, 12, 15, 30});
+            return exactValue("Roll a fair die " + n2s(n) + " times. Expected number of sixes?", n / 6.0,
+                              n2s(n) + " \xC3\x97 1/6 = " + fmt(n / 6.0, 3), "Expectation");
+        }
+        case 2: {
+            const int r = rng.uniformInt(3, 10);
+            const int b = rng.uniformInt(3, 10);
+            const int k = rng.uniformInt(2, r + b - 1);
+            const double e = static_cast<double>(k) * r / (r + b);
+            return exactValue("An urn holds " + n2s(r) + " red and " + n2s(b) + " blue balls. Draw " + n2s(k)
+                                  + " without replacement. Expected number of red balls?", e,
+                              "Each draw is red with chance " + frac(r, r + b) + ", replacement or not: " + n2s(k) + " \xC3\x97 " + frac(r, r + b) + " = " + fmt(e, 3),
+                              "Expectation");
+        }
+        case 3:
+            return exactValue("Turn over the cards of a shuffled deck one at a time. Expected position of the first ace?", 53.0 / 5,
+                              "The 4 aces split the 48 other cards into 5 equal gaps on average: 1 + 48/5 = 53/5 = 10.6", "Expectation");
+        case 4:
+            return exactValue("Turn over the cards of a shuffled deck one at a time. Expected position of the first heart?", 53.0 / 14,
+                              "The 13 hearts split the 39 other cards into 14 gaps: 1 + 39/14 = 53/14 = " + fmt(53.0 / 14, 3), "Expectation");
+        default:
+            return exactValue("Turn over the cards of a shuffled deck one at a time. Expected position of the first king?", 53.0 / 5,
+                              "The 4 kings split the 48 other cards into 5 gaps: 1 + 48/5 = 10.6", "Expectation");
+        }
+    }
+    case 18: { // biased coin
+        const int tenths = rng.uniformInt(2, 8);
+        const double p = tenths / 10.0, q = 1.0 - p;
+        if (rng.chance(0.5))
+            return exactValue("A coin lands heads with probability " + fmt(p, 1) + ". Expected number of flips until the first head?", 1.0 / p,
+                              "A geometric wait: 1/p = " + fmt(1.0 / p, 3), "Coins");
+        const double e = 1.0 + p / q + q / p;
+        return exactValue("A coin lands heads with probability " + fmt(p, 1) + ". Expected number of flips until you have seen both faces?", e,
+                          "After the first flip, wait for the other face: 1 + p \xC3\xB7 q + q \xC3\xB7 p = " + fmt(e, 3), "Coins");
+    }
+    default: { // two dice: expected max, min, gap, product, sum of squares
+        const int which = rng.uniformInt(0, 4);
+        int total = 0;
+        for (int a = 1; a <= 6; ++a)
+            for (int b = 1; b <= 6; ++b)
+                total += which == 0 ? std::max(a, b) : which == 1 ? std::min(a, b) : which == 2 ? std::abs(a - b)
+                         : which == 3 ? a * b : a * a + b * b;
+        static const std::vector<std::string> what = {"the higher face", "the lower face", "the difference between the faces",
+                                                      "the product of the faces", "the sum of the squares of the faces"};
+        const double e = total / 36.0;
+        return exactValue("Roll two fair dice. Expected value of " + what[static_cast<std::size_t>(which)] + "?", e,
+                          "Add it up over the 36 outcomes: " + n2s(total) + "/36 = " + fmt(e, 3), "Dice");
     }
     }
 }
@@ -258,7 +420,7 @@ ProbabilityQuestion estimateQuestion(Random& rng, int kind)
             none *= (365.0 - i) / 365.0;
         return estimatePercent("In a room of " + n2s(n) + " people, estimate the chance at least two share a birthday.", 1.0 - none,
                                "1 " + kMinus + " e^(" + kMinus + "n\xC2\xB2/730) is close: exact " + pct(1.0 - none) + ". At 23 people it passes 50%.",
-                               "Birthdays", 3.0, 7.0);
+                               "Birthdays");
     }
     case 2: { // 100 coin flips, normal approximation
         const int k = rng.pick(std::vector<int>{55, 58, 60, 62, 65});
@@ -314,16 +476,16 @@ ProbabilityQuestion estimateQuestion(Random& rng, int kind)
         return estimatePercent("You have $" + n2s(start) + " and bet $1 at a time, winning each bet with probability " + n2s(pc)
                                    + "%. Estimate the chance you reach $" + n2s(target) + " before going broke.",
                                prob, "From halfway, P = 1/(1 + r^" + n2s(start) + ") with r = q/p = " + fmt(r, 3) + ": " + pct(prob)
-                                         + ". A small edge matters a lot over many bets.", "Games", 3.0, 7.0);
+                                         + ". A small edge matters a lot over many bets.", "Games");
     }
     case 8: { // exactly half heads
         const int n = rng.pick(std::vector<int>{10, 20, 50, 100});
         const double p = std::exp(std::log(choose(n, n / 2)) - n * std::log(2.0));
         return estimatePercent("Flip a fair coin " + n2s(n) + " times. Estimate the chance of exactly " + n2s(n / 2) + " heads.", p,
                                "About \xE2\x88\x9A(2/(\xCF\x80n)) = 0.8/\xE2\x88\x9An: " + pct(std::sqrt(2.0 / (3.14159265358979 * n)))
-                                   + ". Exact: " + pct(p), "Coins", 1.5, 4.0);
+                                   + ". Exact: " + pct(p), "Coins");
     }
-    default: { // expected maximum
+    case 9: { // expected maximum
         const int sides = rng.pick(std::vector<int>{6, 10, 20});
         const int n = rng.uniformInt(2, 5);
         double e = 0.0;
@@ -331,6 +493,139 @@ ProbabilityQuestion estimateQuestion(Random& rng, int kind)
             e += 1.0 - std::pow((k - 1.0) / sides, n);
         return estimateValue("Roll " + n2s(n) + " fair " + n2s(sides) + "-sided dice. Estimate the expected value of the highest.", e,
                              "Roughly n/(n + 1) of the way up the range: E = \xCE\xA3 P(max \xE2\x89\xA5 k) = " + fmt(e, 2), "Expectation");
+    }
+    case 10: { // 1-in-N chances, many tries
+        const int n = rng.pick(std::vector<int>{50, 100, 365, 1000});
+        const int halves = rng.pick(std::vector<int>{1, 2, 4, 6}); // tries = halves/2 × N
+        const int tries = halves * n / 2;
+        const double p = 1.0 - std::pow(1.0 - 1.0 / n, tries);
+        return estimatePercent("Something has a 1 in " + n2s(n) + " chance each try. Estimate the chance it happens at least once in "
+                                   + n2s(tries) + " tries.", p,
+                               "1 " + kMinus + " (1 " + kMinus + " 1/" + n2s(n) + ")^" + n2s(tries) + " \xE2\x89\x88 1 " + kMinus + " e^" + kMinus
+                                   + fmt(static_cast<double>(tries) / n, 2) + " = " + pct(p), "Approximations");
+    }
+    case 11: { // sums and returns: the normal approximation
+        if (rng.chance(0.5)) {
+            const int n = rng.pick(std::vector<int>{20, 36, 50, 100});
+            const int zHalves = rng.uniformInt(1, 4); // z = 0.5 .. 2
+            const double mean = 3.5 * n, sd = std::sqrt(35.0 * n / 12.0);
+            const int m = static_cast<int>(std::lround(mean + zHalves * 0.5 * sd));
+            // Exact distribution of the total by dynamic programming.
+            std::vector<double> dist(static_cast<std::size_t>(6 * n + 1), 0.0);
+            dist[0] = 1.0;
+            for (int d = 0; d < n; ++d) {
+                std::vector<double> next(dist.size(), 0.0);
+                for (std::size_t t = 0; t < dist.size(); ++t)
+                    if (dist[t] > 0)
+                        for (std::size_t f = 1; f <= 6 && t + f < dist.size(); ++f)
+                            next[t + f] += dist[t] / 6.0;
+                dist.swap(next);
+            }
+            double p = 0.0;
+            for (std::size_t t = static_cast<std::size_t>(m); t < dist.size(); ++t)
+                p += dist[t];
+            return estimatePercent("Roll " + n2s(n) + " fair dice. Estimate the chance the total is at least " + n2s(m) + ".", p,
+                                   "Mean " + fmt(mean, 1) + ", sd \xE2\x88\x9A(" + n2s(n) + " \xC3\x97 35/12) = " + fmt(sd, 2) + ", so " + n2s(m)
+                                       + " is about " + fmt(zHalves * 0.5, 1) + " sd up: about " + pct(normalUpperTail(zHalves * 0.5)) + ". Exact: " + pct(p),
+                                   "Normal");
+        }
+        const int sigmaHalves = rng.uniformInt(2, 4); // 1%, 1.5%, 2%
+        const int zHalves = rng.uniformInt(2, 5);     // 1 .. 2.5 sd
+        const double sigma = sigmaHalves * 0.5, z = zHalves * 0.5;
+        const double p = normalUpperTail(z);
+        return estimatePercent("A stock's daily returns are roughly normal with mean 0 and standard deviation " + fmt(sigma, 1)
+                                   + "%. Estimate the chance of a day worse than " + kMinus + fmt(sigma * z, 2) + "%.", p,
+                               "That is " + fmt(z, 1) + " sd down: " + pct(p) + ". Remember 1 sd \xE2\x86\x92 16%, 2 sd \xE2\x86\x92 2.3%.", "Normal");
+    }
+    case 12: { // expected gap between heads and tails
+        const int n = rng.pick(std::vector<int>{16, 36, 64, 100});
+        double e = 0.0;
+        for (int k = 0; k <= n; ++k)
+            e += std::exp(std::log(choose(n, k)) - n * std::log(2.0)) * std::abs(2 * k - n);
+        return estimateValue("Flip a fair coin " + n2s(n) + " times. Estimate the expected size of the gap between heads and tails.", e,
+                             "About \xE2\x88\x9A(2n/\xCF\x80) = " + fmt(std::sqrt(2.0 * n / 3.14159265358979), 2) + ". Exact: " + fmt(e, 2), "Coins");
+    }
+    case 13: { // shared birthdays: expected pairs
+        const int n = rng.pick(std::vector<int>{20, 30, 50, 100});
+        const int m = rng.pick(std::vector<int>{365, 1000});
+        const double e = n * (n - 1) / 2.0 / m;
+        return estimateValue(n2s(n) + " people each pick one of " + n2s(m) + " days at random. Estimate the expected number of pairs "
+                             "who picked the same day.", e,
+                             "C(" + n2s(n) + ",2) = " + n2s(n * (n - 1) / 2) + " pairs, each matching with chance 1/" + n2s(m) + ": " + fmt(e, 2), "Birthdays");
+    }
+    case 14: { // a run of heads
+        const int k = rng.pick(std::vector<int>{3, 4, 5});
+        const int n = rng.pick(std::vector<int>{10, 20, 50});
+        // Chance of no run of k: track the current run length.
+        std::vector<double> run(static_cast<std::size_t>(k), 0.0);
+        run[0] = 1.0;
+        for (int i = 0; i < n; ++i) {
+            std::vector<double> next(run.size(), 0.0);
+            for (std::size_t r = 0; r < run.size(); ++r) {
+                next[0] += run[r] / 2;                 // tails
+                if (r + 1 < run.size())
+                    next[r + 1] += run[r] / 2;         // heads, still short of a run
+            }
+            run.swap(next);
+        }
+        double none = 0.0;
+        for (double v : run)
+            none += v;
+        return estimatePercent("Flip a fair coin " + n2s(n) + " times. Estimate the chance of a run of at least " + n2s(k) + " heads in a row.",
+                               1.0 - none, "Track the current run length step by step: " + pct(1.0 - none)
+                                               + ". Rough guide: about n/2^(k+1) runs start in n flips.", "Coins");
+    }
+    case 15: { // draws until the first repeat
+        const int n = rng.pick(std::vector<int>{52, 100, 365, 1000});
+        double e = 0.0, distinct = 1.0;
+        for (int k = 0; k <= n && distinct > 1e-15; ++k) {
+            e += distinct;
+            distinct *= static_cast<double>(n - k) / n;
+        }
+        return estimateValue("Draw with replacement from " + n2s(n) + " equally likely items. Estimate the expected number of draws "
+                             "until one repeats.", e,
+                             "About \xE2\x88\x9A(\xCF\x80n/2) + 2/3 = " + fmt(std::sqrt(3.14159265358979 * n / 2) + 2.0 / 3, 1) + ". Exact: " + fmt(e, 2),
+                             "Birthdays");
+    }
+    case 16: { // the double-headed coin
+        const int n = rng.pick(std::vector<int>{10, 100, 1000});
+        const int k = rng.uniformInt(3, 10);
+        const double w = static_cast<double>(1LL << k);
+        const double p = w / (w + n - 1);
+        return estimatePercent("One of " + n2s(n) + " coins is double-headed; the rest are fair. You pick one at random and flip it "
+                                   + n2s(k) + " times: all heads. Estimate the chance it is the double-headed coin.", p,
+                               "Odds 1 : " + n2s(n - 1) + " before, times 2^" + n2s(k) + " = " + n2s(1LL << k) + " for the evidence: "
+                                   + n2s(1LL << k) + " / (" + n2s(1LL << k) + " + " + n2s(n - 1) + ") = " + pct(p), "Bayes");
+    }
+    case 17: { // several rerolls
+        const int s = rng.pick(std::vector<int>{6, 10, 20});
+        const int r = rng.uniformInt(2, 3);
+        const double v = rerollValue(s, r);
+        return estimateValue("You are paid the face of a fair " + n2s(s) + "-sided die and may reroll up to " + n2s(r)
+                             + " times, keeping the last roll. Estimate the fair value of the game.", v,
+                             "Work back from the last roll: keep a roll only when it beats the value of rolling on. Value = " + fmt(v, 2), "Games");
+    }
+    case 18: { // all different ranks
+        const int k = rng.uniformInt(2, 6);
+        double ways = choose(13, k);
+        for (int i = 0; i < k; ++i)
+            ways *= 4;
+        const double p = ways / choose(52, k);
+        return estimatePercent("Deal " + n2s(k) + " cards from a shuffled deck. Estimate the chance they are all different ranks.", p,
+                               "C(13," + n2s(k) + ") \xC3\x97 4^" + n2s(k) + " / C(52," + n2s(k) + ") = " + pct(p), "Cards");
+    }
+    default: { // hats: nobody gets their own
+        const int n = rng.pick(std::vector<int>{4, 5, 6, 10, 52});
+        double p = 0.0, term = 1.0;
+        for (int i = 0; i <= n; ++i) {
+            if (i > 0)
+                term /= -static_cast<double>(i);
+            p += term;
+        }
+        return estimatePercent(n2s(n) + " people throw their hats in a pile and each takes one at random. Estimate the chance nobody gets "
+                               "their own hat.", p,
+                               "1 " + kMinus + " 1 + 1/2! " + kMinus + " 1/3! + ... \xE2\x86\x92 1/e \xE2\x89\x88 36.8%. For " + n2s(n) + " people: " + pct(p),
+                               "Matching");
     }
     }
 }
@@ -345,7 +640,9 @@ int probabilityKindCount()
 ProbabilityQuestion generateProbabilityQuestion(Random& rng, int kind)
 {
     kind %= probabilityKindCount();
-    return kind < kExactKinds ? exactQuestion(rng, kind) : estimateQuestion(rng, kind - kExactKinds);
+    ProbabilityQuestion q = kind < kExactKinds ? exactQuestion(rng, kind) : estimateQuestion(rng, kind - kExactKinds);
+    q.kind = kind;
+    return q;
 }
 
 std::vector<ProbabilityQuestion> generateProbabilitySet(Random& rng, int count)

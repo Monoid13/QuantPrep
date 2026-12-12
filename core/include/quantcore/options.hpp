@@ -35,11 +35,17 @@ struct OptionsQuestion {
     std::string explanation;          // the working, in plain words
     OptionsCategory category = OptionsCategory::Payoff;
     int tier = 1;
+    int variant = 0; // which template of the category (0 .. optionsVariantCount - 1)
 };
 
+// The number of question templates in a category.
+int optionsVariantCount(OptionsCategory category);
+// A question from a random template of the category, or from the given one.
 OptionsQuestion generateOptionsQuestion(Random& rng, OptionsCategory category);
+OptionsQuestion generateOptionsQuestion(Random& rng, OptionsCategory category, int variant);
 // `count` questions: the first 30% from tier 1, the next 40% from tier 2, the rest from tier 3, each tier's
-// categories spread evenly and shuffled within the tier.
+// categories spread evenly and shuffled within the tier. No template and no question text comes up twice
+// (while there are templates to spare).
 std::vector<OptionsQuestion> generateOptionsPaper(Random& rng, int count = 20);
 
 double callPayoff(double spot, double strike);

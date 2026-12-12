@@ -43,11 +43,14 @@ std::vector<DrillItem> sequences(Random& rng, int count)
 {
     std::vector<DrillItem> items;
     std::set<std::vector<long long>> seen;
+    std::set<int> kinds;
     for (int i = 0; i < count; ++i) {
         SequencePuzzle p = generateSequence(rng);
-        for (int tries = 0; tries < 50 && seen.count(p.shown) > 0; ++tries)
+        // A different rule each time, as well as a different sequence.
+        for (int tries = 0; tries < 50 && (seen.count(p.shown) > 0 || kinds.count(p.kind) > 0); ++tries)
             p = generateSequence(rng);
         seen.insert(p.shown);
+        kinds.insert(p.kind);
         items.push_back(drillFromSequence(p));
     }
     return items;
