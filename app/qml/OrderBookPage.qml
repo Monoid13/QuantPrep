@@ -234,6 +234,8 @@ Page {
                     Layout.fillWidth: true
                     Layout.fillHeight: play.wide
                     Layout.maximumWidth: play.wide ? play.width * 0.45 : Theme.maxContentWidth
+                    // The ladder asks for a lot of width; keep room for the choices beside it.
+                    Layout.minimumWidth: play.wide ? play.width * 0.35 : 0
                     Layout.preferredHeight: play.wide ? -1 : Math.max(150, Math.min(220, play.height * 0.27))
                     Layout.alignment: Qt.AlignHCenter
                     columns: play.wide ? 1 : 2

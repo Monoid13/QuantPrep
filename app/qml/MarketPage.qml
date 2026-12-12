@@ -241,6 +241,8 @@ Page {
                             Layout.preferredWidth: 1
                             implicitWidth: 40
                             implicitHeight: 44
+                            // Narrow buttons: little padding, so "−0.5" is not cut short.
+                            horizontalPadding: 2
                             outlined: true
                             focusPolicy: Qt.NoFocus
                             text: (modelData > 0 ? "+" : "−") + page.price(Math.abs(modelData))
