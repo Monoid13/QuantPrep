@@ -21,10 +21,13 @@ int evaluate(int a, char op, int b)
     }
 }
 
-// Gauge behaviour per level (index 0 = level 1).
-constexpr double kBandHalfWidth[3] = {0.2, 0.17, 0.15};
-constexpr double kVelocityNoise[3] = {0.08, 0.11, 0.14};
-constexpr double kJumpRate = 0.08; // per second per gauge, level 3 only
+// Gauge behaviour per level (index 0 = level 1). Tended at once, a gauge leaves its band about every 11 s at
+// level 1, 8 s at level 2 and 5 to 6 s at level 3: across three gauges that is a tap every 2 s or so on top of
+// the equations and alerts. (Faster drift made level 3 almost one tap a second, which leaves no time for the
+// other tasks.)
+constexpr double kBandHalfWidth[3] = {0.2, 0.18, 0.17};
+constexpr double kVelocityNoise[3] = {0.08, 0.09, 0.10};
+constexpr double kJumpRate = 0.05; // per second per gauge, level 3 only
 
 } // namespace
 

@@ -391,6 +391,46 @@ void testOptions()
                     check(q.choices[a] != q.choices[b], "options choices are distinct: " + q.text);
         }
     }
+    // Recompute answers from the question text, and check the grammar of "a"/"an" before numbers.
+    {
+        const auto numberAfter = [](const std::string& text, const std::string& key) {
+            const std::size_t at = text.find(key);
+            return at == std::string::npos ? -1 : std::atoi(text.c_str() + at + key.size());
+        };
+        int recomputed = 0;
+        for (int i = 0; i < 3000; ++i) {
+            const auto q = qp::generateOptionsQuestion(rng, static_cast<qp::OptionsCategory>(i % qp::kOptionsCategoryCount));
+            for (const char* bad : {" a 8", "A 8", " a at", " a in", " a out", " an 1", " an 2", " an 3", " an 4", " an 5",
+                                    " an 6", " an 7", " an 9"})
+                check(q.text.find(bad) == std::string::npos, "options article before a word: " + q.text);
+            const std::size_t strikeAt = q.text.find("-strike ");
+            if (q.text.rfind("You are long ", 0) == 0 && strikeAt != std::string::npos) {
+                const std::size_t start = q.text.rfind(' ', strikeAt) + 1;
+                const int strike = std::atoi(q.text.c_str() + start);
+                const int spot = numberAfter(q.text, "the stock is at ");
+                const bool isCall = q.text.compare(strikeAt + 8, 4, "call") == 0;
+                const double payoff = isCall ? qp::callPayoff(spot, strike) : qp::putPayoff(spot, strike);
+                check(q.answer == qp::formatOptionsNumber(payoff), "long option payoff recomputed: " + q.text);
+                ++recomputed;
+            }
+            if (q.text.find("straddle: the call for") != std::string::npos && q.text.find("What is your profit?") != std::string::npos) {
+                const int strike = numberAfter(q.text, "You buy the ");
+                const double call = std::atof(q.text.c_str() + q.text.find("the call for ") + 13);
+                const double put = std::atof(q.text.c_str() + q.text.find("the put for ") + 12);
+                const int spot = numberAfter(q.text, "the stock is at ");
+                check(q.answer == qp::formatOptionsNumber(std::abs(spot - strike) - call - put), "straddle profit recomputed: " + q.text);
+                ++recomputed;
+            }
+            if (q.text.find("expires in the money?") != std::string::npos) {
+                const double answer = std::atof(q.answer.c_str());
+                for (const std::string& c : q.choices)
+                    check(c == q.answer || std::abs(std::atof(c.c_str()) - answer) >= 8,
+                          "no near-equal choice for a rough delta question: " + q.text);
+            }
+        }
+        check(recomputed > 50, "options answers recomputed");
+    }
+
     for (int p = 0; p < 50; ++p) {
         const auto paper = qp::generateOptionsPaper(rng);
         check(paper.size() == 20, "20 options questions");
@@ -475,6 +515,10 @@ void testBetting()
         for (const auto& o : kelly.offers())
             good += qp::kellyFraction(o.p, o.payout) > 0 ? 1 : 0;
         check(good >= 10 && good <= 13, "at least 10 favourable offers");
+        for (std::size_t i = 0; i < kelly.offers().size(); ++i)
+            for (std::size_t j = i + 1; j < kelly.offers().size(); ++j)
+                check(kelly.offers()[i].text != kelly.offers()[j].text || kelly.offers()[i].payout != kelly.offers()[j].payout,
+                      "no offer twice in a game: " + kelly.offers()[i].text);
         while (!kelly.finished()) {
             kelly.bet(qp::kellyFraction(kelly.offer().p, kelly.offer().payout), a);
             idle.bet(0, b);
@@ -574,6 +618,28 @@ void testMultitask()
         const double before = sim.score();
         check(!sim.tapGauge(0) && sim.wastedTaps() == 1 && sim.score() == before + qp::kMtWastedTap, "tapping an in-band gauge is wasted");
         check(!sim.tapAlert() && sim.alertFalse() == 0, "tapping ALERT with nothing showing does nothing");
+    }
+
+    // Gauges need tending more often at each level, but never so often that nothing else gets done: a player
+    // who fixes them at once taps a gauge every 1.5 to 6 seconds on average across the gauges.
+    {
+        double fixes[3] = {0, 0, 0};
+        const int games = 40;
+        for (int g = 0; g < games; ++g) {
+            qp::Random r(500 + g);
+            qp::MultitaskSim sim;
+            sim.start(r, 180);
+            while (!sim.finished()) {
+                sim.step(1.0 / 30, r);
+                for (int i = 0; i < static_cast<int>(sim.gauges().size()); ++i)
+                    if (sim.gauges()[static_cast<std::size_t>(i)].outOfBand && sim.tapGauge(i))
+                        fixes[sim.level() - 1] += 1;
+            }
+        }
+        for (double& f : fixes)
+            f /= games; // per minute
+        check(fixes[0] < fixes[1] && fixes[1] < fixes[2], "gauges drift faster at each level");
+        check(fixes[0] > 6 && fixes[2] < 40, "gauge drift is neither idle nor frantic");
     }
 
     // Same seed, same steps, same game.

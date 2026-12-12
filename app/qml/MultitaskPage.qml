@@ -10,6 +10,9 @@ Page {
 
     readonly property string statsKey: "multitask"
     property bool newBest: false
+    // Only full three-minute runs are recorded: the last minute is the hardest, so ending early would
+    // otherwise be the easy way to a best score.
+    property bool endedEarly: false
 
     function handleBack() {
         if (game.running) {
@@ -21,6 +24,7 @@ Page {
 
     function begin() {
         newBest = false
+        endedEarly = false
         game.start()
         page.forceActiveFocus()
     }
@@ -41,11 +45,16 @@ Page {
             alertFlash.color = hit ? Theme.accent : Theme.danger
             alertFlashAnim.restart()
         }
-        onGameOver: page.newBest = StatsStore.record(page.statsKey, score, {
-            mathCorrect: results.mathCorrect, mathWrong: results.mathWrong, mathMissed: results.mathMissed,
-            inBandPct: results.inBandPct, alertHits: results.alertHits, alertFalse: results.alertFalse,
-            alertMiss: results.alertMiss
-        })
+        onGameOver: {
+            page.endedEarly = elapsedSeconds < durationSeconds - 0.5
+            if (page.endedEarly)
+                return
+            page.newBest = StatsStore.record(page.statsKey, score, {
+                mathCorrect: results.mathCorrect, mathWrong: results.mathWrong, mathMissed: results.mathMissed,
+                inBandPct: results.inBandPct, alertHits: results.alertHits, alertFalse: results.alertFalse,
+                alertMiss: results.alertMiss
+            })
+        }
     }
 
     focus: true
@@ -106,7 +115,7 @@ Page {
                     Layout.fillWidth: true
                     text: "Equation right +10, wrong −10, too slow −5. Each gauge out of its band costs 5 a second; "
                           + "tapping a gauge that is fine costs 2. Alert caught +10, missed −10, tapped for the wrong "
-                          + "letter −10. Scores can go below zero."
+                          + "letter −10. Scores can go below zero. Only full three-minute runs count towards your stats."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
@@ -319,11 +328,12 @@ Page {
                     spacing: 12
 
                     Repeater {
-                        model: game.gauges
+                        // A count, not the list: the list changes every frame and would rebuild the gauges.
+                        model: game.gauges.length
                         Item {
                             id: gauge
-                            required property var modelData
                             required property int index
+                            readonly property var modelData: game.gauges[index] || { value: 0.5, low: 0.3, high: 0.7, out: false }
                             Layout.fillWidth: true
                             Layout.fillHeight: true
 
@@ -384,8 +394,9 @@ Page {
                 value: page.signed(game.score)
                 valueColor: game.score >= 0 ? Theme.accent : Theme.danger
                 highlight: page.newBest
-                caption: page.newBest ? "New personal best!"
-                                      : "Best " + (StatsStore.revision, page.signed(StatsStore.best(page.statsKey)))
+                caption: page.endedEarly ? "Ended early: not recorded"
+                         : page.newBest ? "New personal best!"
+                         : "Best " + (StatsStore.revision, page.signed(StatsStore.best(page.statsKey)))
             }
 
             SectionCard {
@@ -480,7 +491,7 @@ Page {
                     Layout.fillWidth: true
                     text: "•  Scan in a fixed loop: equation, gauges, alert box, and back.\n"
                           + "•  A red gauge costs 5 points every second, so two seconds in the red undo a right answer: fix gauges first.\n"
-                          + "•  A slow equation costs only 5, a wrong one 10: if unsure, let it run out.\n"
+                          + "•  Too slow costs 5, while a coin-flip guess averages 0 (+10 or −10): if unsure, guess rather than let it run out.\n"
                           + "•  Don't tap gauges early: a gauge still in its band is a wasted tap.\n"
                           + "•  In the last minute keep the target letter in mind and let every other letter go."
                     color: Theme.textMuted

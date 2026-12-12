@@ -287,7 +287,16 @@ void BettingGame::start(Random& rng)
     offers_.clear();
     for (int i = 0; i < kRounds; ++i) {
         const int tier = i < 6 ? 1 : i < 13 ? 2 : 3;
-        offers_.push_back(generateBetOffer(rng, tier, favourable[static_cast<std::size_t>(i)]));
+        const bool good = favourable[static_cast<std::size_t>(i)];
+        BetOffer o = generateBetOffer(rng, tier, good);
+        // No offer twice in one game (the counting tier has few events, so repeats were common).
+        const auto repeated = [&](const BetOffer& x) {
+            return std::any_of(offers_.begin(), offers_.end(),
+                               [&](const BetOffer& y) { return y.text == x.text && y.payout == x.payout; });
+        };
+        for (int tries = 0; tries < 50 && repeated(o); ++tries)
+            o = generateBetOffer(rng, tier, good);
+        offers_.push_back(std::move(o));
     }
     history_.clear();
     round_ = 0;
