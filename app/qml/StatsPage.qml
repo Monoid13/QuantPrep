@@ -200,6 +200,12 @@ Page {
             entries: [{ key: "memory-grid", name: "Grid", color: Theme.accent },
                       { key: "memory-digits", name: "Digit span", color: Theme.blue }]
         }
+        ScoreSection {
+            title: "Split Focus"
+            entries: [{ key: "multitask", name: "", color: Theme.blue }]
+            format: (v) => (Math.round(v) < 0 ? "−" : "") + Math.abs(Math.round(v))
+            formatAverage: (v) => { const r = Math.round(v * 10) / 10; return (r < 0 ? "−" : "") + Math.abs(r).toFixed(1) }
+        }
 
         SectionCard {
             title: "Question bank"
