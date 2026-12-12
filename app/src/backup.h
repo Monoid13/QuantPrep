@@ -21,7 +21,7 @@ class Backup : public QObject {
     QML_SINGLETON
 
     // iOS has no "save as" dialog: there the backup goes to the app's Documents folder, which the
-    // Files app shows under On My iPhone > Toilet Prep.
+    // Files app shows under On My iPhone > Toilet Trading.
     Q_PROPERTY(bool saveDialogSupported READ saveDialogSupported CONSTANT)
     // True when a safety copy from before the last import can be restored.
     Q_PROPERTY(bool canUndoImport READ canUndoImport NOTIFY changed)
@@ -32,7 +32,7 @@ public:
     bool saveDialogSupported() const;
     bool canUndoImport() const;
 
-    // A file name such as "ToiletPrep-backup-2026-12-11.json".
+    // A file name such as "ToiletTrading-backup-2026-12-11.json".
     Q_INVOKABLE QString suggestedFileName() const;
     // Writes a backup to `target` (a file or content URL). Returns { ok, error, path, summary }.
     Q_INVOKABLE QVariantMap exportTo(const QUrl& target);

@@ -1,6 +1,6 @@
 # Toilet Trading
 
-(Formerly QuantPrep; existing installs keep their data.)
+(Formerly Toilet Prep and QuantPrep; existing installs keep their data.)
 
 A C++ / Qt Quick mobile app for preparing for quant trading interviews and online assessments.
 It runs on Android and iOS, and on desktop for development.
@@ -173,7 +173,7 @@ also resets the streak), backups, resetting all statistics, and the app version.
 notes, highlights, solved and review marks, photos, game scores, daily workouts, the mistake deck, poker history and
 settings. Import backup restores
 it on a reinstalled app or a new phone, replacing what is there; a safety copy of the current data is kept first, so
-the import can be undone. On iPhone the backup is saved to Files › On My iPhone › Toilet Prep.
+the import can be undone. On iPhone the backup is saved to Files › On My iPhone › Toilet Trading.
 
 ## Screen sizes
 
@@ -264,8 +264,8 @@ Open `build-ios/QuantPrep.xcodeproj` in Xcode, choose your signing team and run 
 `.github/workflows/release.yml` builds both apps on GitHub. Every push to a branch other than `main` produces
 them under **Actions > the run > Artifacts**, and pushing a `v*` tag attaches them to a release.
 
-- **Android:** `ToiletPrep-<version>-android-arm64.apk`. Open it on the phone to install.
-- **iPhone:** `ToiletPrep-<version>-ios.zip`, holding an unsigned `.ipa` and `HOW-TO-INSTALL.txt`. Apple only runs
+- **Android:** `ToiletTrading-<version>-android-arm64.apk`. Open it on the phone to install.
+- **iPhone:** `ToiletTrading-<version>-ios.zip`, holding an unsigned `.ipa` and `HOW-TO-INSTALL.txt`. Apple only runs
   signed apps, so install the `.ipa` with a sideloading tool such as [Sideloadly](https://sideloadly.io) or AltStore,
   which signs it with your Apple ID. With a free Apple ID the app has to be reinstalled every 7 days.
 

@@ -9,7 +9,7 @@
 int main(int argc, char* argv[])
 {
     QGuiApplication app(argc, argv);
-    // The app is shown as "Toilet Prep", but these names locate its settings and data folder: they must
+    // The app is shown as "Toilet Trading", but these names locate its settings and data folder: they must
     // stay "QuantPrep" so existing installs keep their scores, questions and photos.
     QGuiApplication::setOrganizationName(QStringLiteral("QuantPrep"));
     QGuiApplication::setApplicationName(QStringLiteral("QuantPrep"));

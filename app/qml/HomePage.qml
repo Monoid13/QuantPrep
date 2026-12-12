@@ -8,7 +8,7 @@ import QuantPrep
 // Touch and hold an icon for its description and best score.
 Page {
     id: page
-    title: "Toilet Prep"
+    title: "Toilet Trading"
     background: Rectangle { color: Theme.background }
 
     property string query: ""
