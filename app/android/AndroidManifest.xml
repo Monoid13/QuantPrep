@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
-<!-- Qt 6.8 manifest template with the QuantPrep launcher icon added. -->
+<!-- Qt 6.8 manifest template with the launcher icon added and the app name set to Toilet Prep
+     (the package name stays io.github.quantprep, so installs upgrade in place). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.qtproject.example"
     android:installLocation="auto"
@@ -15,7 +16,7 @@
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
         android:hardwareAccelerated="true"
-        android:label="-- %%INSERT_APP_NAME%% --"
+        android:label="Toilet Prep"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:requestLegacyExternalStorage="true"

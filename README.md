@@ -1,4 +1,6 @@
-# QuantPrep
+# Toilet Prep
+
+(Formerly QuantPrep; existing installs keep their data.)
 
 A C++ / Qt Quick mobile app for preparing for quant trading interviews and online assessments.
 It runs on Android and iOS, and on desktop for development.
@@ -161,7 +163,7 @@ also resets the streak), backups, resetting all statistics, and the app version.
 notes, highlights, solved and review marks, photos, game scores, daily workouts, the mistake deck, poker history and
 settings. Import backup restores
 it on a reinstalled app or a new phone, replacing what is there; a safety copy of the current data is kept first, so
-the import can be undone. On iPhone the backup is saved to Files › On My iPhone › QuantPrep.
+the import can be undone. On iPhone the backup is saved to Files › On My iPhone › Toilet Prep.
 
 ## Screen sizes
 
