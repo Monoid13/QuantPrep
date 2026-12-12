@@ -272,7 +272,7 @@ Page {
                 statsKey: page.statsKey
                 formatAverage: v => v.toFixed(0)
                 description: "\"Make me a market on the distance to the Moon.\" Ten unknown quantities, from 2³⁷ to facts "
-                             + "about the world. For each, quote a bid (your low) and an ask (your high): a range you are 70% "
+                             + "about the world. For each, quote a bid (your low) and an ask (your high): a range you are 80% "
                              + "sure holds the truth. Then the truth is revealed."
             }
 
@@ -291,8 +291,8 @@ Page {
                 Label {
                     Layout.fillWidth: true
                     text: "Up to 100 points a question. A market costs points for its width (ask ÷ bid, counted in "
-                          + "factors of 10), and a miss costs about 6.7 times as much per factor of 10 that the truth "
-                          + "lies outside it. Quote your honest 70% range: tight and right scores best."
+                          + "factors of 10), and a miss costs ten times as much per factor of 10 that the truth "
+                          + "lies outside it. Quote your honest 80% range: tight and right scores best."
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
@@ -306,9 +306,8 @@ Page {
                             ["Inside, ask = 3 × bid", "84"],
                             ["Inside, ask = 10 × bid", "67"],
                             ["Inside, ask = 100 × bid", "33"],
-                            ["Ask = 2 × bid, truth 10% above the ask", "81"],
-                            ["Ask = 2 × bid, truth twice the ask", "23"],
-                            ["Ask = 2 × bid, truth four times the ask", "0"]
+                            ["Ask = 2 × bid, truth 10% above the ask", "76"],
+                            ["Ask = 2 × bid, truth twice the ask", "0"]
                         ]
                         RowLayout {
                             required property var modelData
@@ -617,7 +616,7 @@ Page {
                 label: "Points"
                 value: game.total + " / 1000"
                 highlight: page.newBest
-                caption: game.hits < 5 ? "Ranges too tight: only " + game.hits + " of 10 inside (aim for 7)"
+                caption: game.hits < 6 ? "Ranges too tight: only " + game.hits + " of 10 inside (aim for 8)"
                          : game.hits === 10 && game.medianWidthFactor > 5 ? "Every truth inside, but wide: try tighter"
                          : "Well calibrated"
             }
@@ -627,7 +626,7 @@ Page {
                 StatTile {
                     label: "Inside"
                     value: game.hits + " / " + game.rounds
-                    valueColor: game.hits >= 6 && game.hits <= 8 ? Theme.accent : Theme.orange
+                    valueColor: game.hits >= 7 && game.hits <= 9 ? Theme.accent : Theme.orange
                 }
                 StatTile {
                     label: "Median width"
@@ -699,9 +698,9 @@ Page {
                 title: "Making a good market"
                 Repeater {
                     model: [
-                        "Aim for a 70% range: across a game, about 7 of the 10 truths should land inside. Fewer means your ranges are too tight; all 10 with wide markets means too loose.",
-                        "Before clipping at 0, this score rewards quoting exactly your own 15th and 85th percentiles: shading either way loses points on average.",
-                        "Width is measured as a ratio, so 1k – 2k is as tight as 1M – 2M. A miss costs about 6.7 times more per factor of 10 than width does.",
+                        "Aim for an 80% range: across a game, about 8 of the 10 truths should land inside. Fewer means your ranges are too tight; all 10 with wide markets means too loose.",
+                        "Before clipping at 0, this score rewards quoting exactly your own 10th and 90th percentiles: shading either way loses points on average.",
+                        "Width is measured as a ratio, so 1k – 2k is as tight as 1M – 2M. A miss costs ten times more per factor of 10 than width does.",
                         "Anchors: 2¹⁰ ≈ 10³, so 2³⁷ ≈ 128 × 10⁹. A day is 86,400 s and a year about 3.16 × 10⁷ s. √252 ≈ 16, so 16% a year ≈ 1% a day. Rule of 72: money doubles in 72 ÷ r years."
                     ]
                     Label {

@@ -9,13 +9,13 @@
 namespace qp {
 
 // Fermi Markets: make a market (a low bid and a high ask) on an unknown positive quantity, aiming at an honest
-// 70% range. Quotes are scored with the interval score in log10 space: the width of the market in decades,
-// plus 2 / alpha (about 6.7) times each decade by which the truth falls outside it; a penalty of 3 decades or
-// more scores 0. Before clipping this is a proper scoring rule: quoting your own 15th and 85th percentiles
+// 80% range. Quotes are scored with the interval score in log10 space: the width of the market in decades,
+// plus 2 / alpha (10) times each decade by which the truth falls outside it; a penalty of 3 decades or
+// more scores 0. Before clipping this is a proper scoring rule: quoting your own 10th and 90th percentiles
 // scores best on average. Reference points: a hit with ask = 2, 3, 10 or 100 × bid scores 90, 84, 67 or 33;
-// ask = 2 × bid missing by 10% scores 81, missing by a factor of 2 scores 23.
+// ask = 2 × bid missing by 10% scores 76, missing by a factor of 2 scores 0.
 constexpr int kFermiQuestions = 10;
-constexpr double kFermiAlpha = 0.3;
+constexpr double kFermiAlpha = 0.2;
 constexpr int kFermiMaxPoints = 100;
 constexpr int kFermiShotSeconds = 60;
 
