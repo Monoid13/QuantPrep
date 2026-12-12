@@ -151,7 +151,7 @@ set_target_properties(QuantPrep PROPERTIES
     OUTPUT_NAME QuantPrep
     MACOSX_BUNDLE TRUE
     MACOSX_BUNDLE_GUI_IDENTIFIER io.github.quantprep
-    MACOSX_BUNDLE_BUNDLE_NAME QuantPrep
+    MACOSX_BUNDLE_BUNDLE_NAME "Toilet Prep"
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     WIN32_EXECUTABLE TRUE
@@ -172,6 +172,8 @@ if(IOS)
     set_target_properties(QuantPrep PROPERTIES
         XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
         XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+        # The name under the icon; the target, bundle id and data folders keep the QuantPrep name.
+        XCODE_ATTRIBUTE_INFOPLIST_KEY_CFBundleDisplayName "Toilet Prep"
         # Usage descriptions for the camera and photo library (question-bank photos). Xcode merges these
         # into the Info.plist that Qt generates.
         XCODE_ATTRIBUTE_GENERATE_INFOPLIST_FILE YES

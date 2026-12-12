@@ -15,7 +15,7 @@ ApplicationWindow {
     minimumWidth: mobile ? 0 : 320
     minimumHeight: mobile ? 0 : 480
     visible: true
-    title: "QuantPrep"
+    title: "Toilet Prep"
     color: Theme.background
     // The bundled font (see main.cpp) has every symbol the app draws; controls inherit it.
     font.family: "DejaVu Sans"
