@@ -11,8 +11,7 @@ It runs on Android and iOS, and on desktop for development.
 back button returns to Practice before leaving the app. Practice opens with today's Daily Workout (streak, the last
 seven days and a Start button or today's score) and the Review Mistakes count, then every game as an app icon in a
 launcher grid, grouped into Mental maths, Probability & risk, Trading and Games. Touch and hold an icon for the
-game's description and best score; the search field filters the games by name or topic. Tapping the tab you are
-already on scrolls it back to the top.
+game's description and best score. Tapping the tab you are already on scrolls it back to the top.
 
 **Game screens.** Each set-up screen starts with the game's icon and what it is about, then
 its best, average and games played once there are scores, then its options; Start is pinned to the bottom of the

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import QuantPrep
 
@@ -11,50 +10,16 @@ Page {
     title: "Toilet Trading"
     background: Rectangle { color: Theme.background }
 
-    property string query: ""
-
     readonly property real columnWidth: Math.min(width - Theme.gutter * 2, Theme.maxContentWidth)
     // Four icons across a phone (cells of 72 px or more), more on wider screens.
     readonly property int columns: Math.max(4, Math.floor(columnWidth / 96))
     readonly property real cellWidth: Math.floor(columnWidth / columns)
     readonly property bool wide: columnWidth >= 560
-    // Short screens (phones in landscape): the search field folds into a header button and the Today cards
-    // shrink to one row, so the first row of icons still shows without scrolling.
+    // Short screens (phones in landscape): the Today cards shrink to one row, so the first row of icons still
+    // shows without scrolling.
     readonly property bool compact: height > 0 && height < 420
-    property bool searchOpen: false
-    readonly property bool showSearch: !compact || searchOpen || query !== ""
     // The Review card stacks its icon over its text when it sits beside a full-height Daily Workout card.
     readonly property bool stackedReview: wide && !compact
-
-    property Component headerActions: ToolButton {
-        visible: !page.showSearch
-        Accessible.name: "Search games"
-        onClicked: page.openSearch()
-        // A magnifying glass.
-        contentItem: Item {
-            implicitWidth: 24
-            implicitHeight: 24
-            Rectangle {
-                x: 3
-                y: 3
-                width: 13
-                height: 13
-                radius: width / 2
-                color: "transparent"
-                border.width: 2
-                border.color: Theme.text
-            }
-            Rectangle {
-                x: 13
-                y: 16
-                width: 8
-                height: 2.5
-                radius: 1
-                rotation: 45
-                color: Theme.text
-            }
-        }
-    }
 
     readonly property var daily: StatsStore.revision >= 0 ? StatsStore.dailySummary(StatsStore.today) : ({})
     readonly property int dueCount: MistakeDeck.revision >= 0 ? MistakeDeck.dueCount(StatsStore.today) : 0
@@ -74,38 +39,15 @@ Page {
         return GameCatalog.find(key)
     }
 
-    function matches(game, text) {
-        const hay = (game.name + " " + game.tag + " " + game.section + " " + game.keywords + " " + game.subtitle)
-                    .toLowerCase()
-        return text.toLowerCase().split(/\s+/).every(w => w === "" || hay.indexOf(w) >= 0)
-    }
-
-    // [{ title, items }]: the four sections, or a single list of search results.
-    function groups(text) {
-        if (text.trim() !== "")
-            return [{ title: "RESULTS", items: games.filter(g => matches(g, text)) }]
+    // [{ title, items }]: the four sections.
+    function groups() {
         return sectionNames.map(s => ({ title: s, items: games.filter(g => g.section === s) }))
     }
 
-    function openSearch() {
-        searchOpen = true
-        search.forceActiveFocus()
-    }
-
-    function closeSearch() {
-        query = ""
-        searchOpen = false
-        search.focus = false
-    }
-
-    // Back (Android's button) closes the sheet, then leaves a search, before the app goes anywhere else.
+    // Back (Android's button) closes the sheet before the app goes anywhere else.
     function handleBack() {
         if (sheet.opened) {
             sheet.close()
-            return true
-        }
-        if (searchOpen || query !== "") {
-            closeSearch()
             return true
         }
         return false
@@ -283,34 +225,9 @@ Page {
         anchors.fill: parent
         spacing: 14
 
-        TextField {
-            id: search
-            Layout.fillWidth: true
-            visible: page.showSearch
-            Material.containerStyle: Material.Filled
-            placeholderText: "Search games"
-            inputMethodHints: Qt.ImhNoPredictiveText
-            rightPadding: clearButton.visible ? clearButton.width + 4 : 16
-            text: page.query
-            onTextEdited: page.query = text
-            Keys.onEscapePressed: page.closeSearch()
-
-            ToolButton {
-                id: clearButton
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: search.text !== "" || page.compact
-                text: "✕"
-                font.pixelSize: 16
-                Accessible.name: "Clear search"
-                onClicked: page.closeSearch()
-            }
-        }
-
         // ---- Today ----
         GridLayout {
             Layout.fillWidth: true
-            visible: page.query.trim() === ""
             columns: page.wide ? 2 : 1
             columnSpacing: 12
             rowSpacing: 10
@@ -521,7 +438,7 @@ Page {
 
         // ---- Launcher grid ----
         Repeater {
-            model: page.groups(page.query)
+            model: page.groups()
 
             ColumnLayout {
                 id: section
@@ -546,19 +463,7 @@ Page {
 
         Label {
             Layout.fillWidth: true
-            Layout.topMargin: 24
-            visible: page.query.trim() !== "" && page.groups(page.query)[0].items.length === 0
-            text: "No games match “" + page.query.trim() + "”"
-            color: Theme.textMuted
-            font.pixelSize: 14
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-        }
-
-        Label {
-            Layout.fillWidth: true
             Layout.topMargin: 4
-            visible: page.query.trim() === ""
             text: "Touch and hold a game for details"
             color: Theme.textMuted
             opacity: 0.7

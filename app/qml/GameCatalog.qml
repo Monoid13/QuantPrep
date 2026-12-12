@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 // Every game and destination on the Practice tab, in launcher order. `section` is empty for the two at the top
-// (they still show up in a search). `statsKeys` are the StatsStore keys a game records its scores under.
+// (they have their own cards). `statsKeys` are the StatsStore keys a game records its scores under.
 QtObject {
     readonly property var games: [
         { key: "daily", name: "Daily Workout", glyph: "☀", tint: Theme.accent, section: "", tag: "DAILY",
