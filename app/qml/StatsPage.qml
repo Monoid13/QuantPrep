@@ -151,6 +151,10 @@ Page {
                       { key: "memory-digits", name: "Digit span", color: Theme.blue }]
         }
         ScoreSection {
+            title: "Pattern matrix"
+            entries: [{ key: "matrix", name: "", color: Theme.orange }]
+        }
+        ScoreSection {
             title: "Split Focus"
             entries: [{ key: "multitask", name: "", color: Theme.blue }]
             format: (v) => (Math.round(v) < 0 ? "−" : "") + Math.abs(Math.round(v))

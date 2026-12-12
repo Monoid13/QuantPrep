@@ -91,7 +91,12 @@ QtObject {
           tag: "ASSESSMENT", page: "MultitaskPage", keywords: "multitask multitasking gauges letters",
           statsKeys: ["multitask"],
           subtitle: "Three minutes of multitasking: check equations while keeping drifting gauges in their "
-                    + "bands, then catch the target letter too." }
+                    + "bands, then catch the target letter too." },
+        { key: "matrix", name: "Pattern Matrix", glyph: "▲●", tint: Theme.orange, section: "GAMES",
+          tag: "ASSESSMENT", page: "MatrixPage", keywords: "abstract reasoning logic shapes puzzle inductive",
+          statsKeys: ["matrix"],
+          subtitle: "15 picture puzzles in 10 minutes: find the rule in a 3 × 3 grid of shapes and pick the "
+                    + "missing one." }
     ]
 
     function find(key) {

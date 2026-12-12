@@ -8,6 +8,7 @@
 #include "quantcore/fermi.hpp"
 #include "quantcore/etfsim.hpp"
 #include "quantcore/market.hpp"
+#include "quantcore/matrix.hpp"
 #include "quantcore/multitask.hpp"
 #include "quantcore/options.hpp"
 #include "quantcore/orderbook.hpp"
@@ -21,6 +22,7 @@
 #include "quantcore/workout.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <climits>
 #include <cmath>
@@ -2737,6 +2739,110 @@ void testStatsSprint()
           "drillFromStats");
 }
 
+void testMatrix()
+{
+    using qp::MatrixFigure;
+    using qp::MatrixRule;
+    const auto values = [](const std::array<MatrixFigure, 9>& cells, int a) {
+        std::array<int, 9> v{};
+        for (std::size_t i = 0; i < 9; ++i)
+            v[i] = qp::matrixAttribute(cells[i], a);
+        return v;
+    };
+    qp::Random rng(31337);
+    for (int tier = 1; tier <= 3; ++tier) {
+        bool choicesOk = true, solved = true, varying = true, turning = true, domains = true, latin = true, explained = true;
+        for (int i = 0; i < 300; ++i) {
+            const qp::MatrixPuzzle p = qp::generateMatrixPuzzle(rng, tier);
+            bool good = p.tier == tier && p.choices.size() == 5 && p.correct >= 0 && p.correct < 5
+                        && p.choices[static_cast<std::size_t>(p.correct)] == p.cells[8];
+            for (std::size_t a = 0; good && a < p.choices.size(); ++a)
+                for (std::size_t b = a + 1; b < p.choices.size(); ++b)
+                    good = good && p.choices[a] != p.choices[b];
+            choicesOk = choicesOk && good;
+            int changing = 0;
+            for (int a = 0; a < qp::kMatrixAttributeCount; ++a) {
+                const auto v = values(p.cells, a);
+                std::array<int, 8> known{};
+                std::copy(v.begin(), v.begin() + 8, known.begin());
+                const std::vector<int> predicted = qp::predictAttribute(known, qp::matrixAttributeDomain(a), a);
+                solved = solved && predicted.size() == 1 && predicted[0] == v[8];
+                const bool constant = std::all_of(v.begin(), v.end(), [&](int x) { return x == v[0]; });
+                changing += constant ? 0 : 1;
+                const int lo = a == 1 ? 1 : 0;
+                for (const auto& f : p.choices) {
+                    const int x = qp::matrixAttribute(f, a);
+                    domains = domains && x >= lo && x < lo + qp::matrixAttributeDomain(a);
+                }
+                for (int x : v)
+                    domains = domains && x >= lo && x < lo + qp::matrixAttributeDomain(a);
+                if (a == 4 && !constant) {
+                    const auto shapes = values(p.cells, 0);
+                    turning = turning && std::all_of(shapes.begin(), shapes.end(), [](int s) { return s == 2; });
+                }
+                if (p.rules[static_cast<std::size_t>(a)] == MatrixRule::Latin)
+                    for (std::size_t k = 0; k < 3; ++k)
+                        latin = latin && v[3 * k] != v[3 * k + 1] && v[3 * k + 1] != v[3 * k + 2] && v[3 * k] != v[3 * k + 2]
+                                && v[k] != v[k + 3] && v[k + 3] != v[k + 6] && v[k] != v[k + 6];
+                varying = varying && (p.rules[static_cast<std::size_t>(a)] == MatrixRule::Constant) == constant;
+            }
+            varying = varying && changing == tier;
+            explained = explained && static_cast<int>(p.explanation.size()) == tier + 1;
+        }
+        const std::string t = "matrix tier " + std::to_string(tier);
+        check(choicesOk, t + ": five distinct choices, the answer in place");
+        check(solved, t + ": every attribute has exactly one prediction, the answer's");
+        check(varying, t + ": exactly `tier` attributes change, as the rules say");
+        check(turning, t + ": only triangles turn");
+        check(domains, t + ": values in range");
+        check(latin, t + ": Latin rows and columns hold three different values");
+        check(explained, t + ": one explanation line per rule and one for the rest");
+    }
+
+    // The solver, one family at a time (counts unless noted).
+    const auto predict = [](std::array<int, 8> k, int attribute) {
+        return qp::predictAttribute(k, qp::matrixAttributeDomain(attribute), attribute);
+    };
+    check(predict({1, 2, 3, 1, 2, 3, 1, 2}, 1) == std::vector<int>{3}, "matrix solver: rows 1 2 3 three times give 3 only");
+    check(predict({2, 2, 2, 2, 2, 2, 2, 2}, 1) == std::vector<int>{2}, "matrix solver: constant");
+    check(predict({0, 0, 0, 3, 3, 3, 1, 1}, 0) == std::vector<int>{1}, "matrix solver: same along each row");
+    check(predict({0, 4, 2, 0, 4, 2, 0, 4}, 0) == std::vector<int>{2}, "matrix solver: same down each column");
+    check(predict({0, 1, 2, 1, 2, 0, 2, 0}, 2) == std::vector<int>{1}, "matrix solver: Latin, s = +1");
+    check(predict({0, 1, 2, 2, 0, 1, 1, 2}, 3) == std::vector<int>{0}, "matrix solver: Latin, s = -1");
+    check(predict({1, 2, 3, 2, 3, 4, 1, 2}, 1) == std::vector<int>{3}, "matrix solver: steps along rows");
+    check(predict({4, 4, 4, 3, 3, 3, 2, 2}, 1) == std::vector<int>{2}, "matrix solver: steps down columns");
+    check(predict({1, 1, 2, 2, 1, 3, 1, 3}, 1) == std::vector<int>{4}, "matrix solver: row sums");
+    check(predict({3, 0, 1, 1, 2, 3, 2, 3}, 4) == std::vector<int>{0}, "matrix solver: turning wraps round");
+    check(predict({1, 2, 1, 3, 2, 1, 4, 4}, 1).empty(), "matrix solver: no rule fits");
+
+    const auto paperOf = [](std::uint64_t seed) {
+        qp::Random r(seed);
+        return qp::generateMatrixPaper(r, 15);
+    };
+    bool levels = true, distinct = true;
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        const auto paper = paperOf(seed);
+        levels = levels && paper.size() == 15;
+        std::set<std::vector<int>> grids;
+        for (std::size_t i = 0; i < paper.size(); ++i) {
+            levels = levels && paper[i].tier == static_cast<int>(i / 5) + 1;
+            std::vector<int> key;
+            for (const auto& f : paper[i].cells)
+                for (int a = 0; a < qp::kMatrixAttributeCount; ++a)
+                    key.push_back(qp::matrixAttribute(f, a));
+            distinct = distinct && grids.insert(key).second;
+        }
+    }
+    check(levels, "matrix paper: five puzzles at each level, in order");
+    check(distinct, "matrix paper: no grid twice");
+    const auto a = paperOf(7), b = paperOf(7);
+    bool same = a.size() == b.size();
+    for (std::size_t i = 0; same && i < a.size(); ++i)
+        same = a[i].cells == b[i].cells && a[i].choices == b[i].choices && a[i].correct == b[i].correct;
+    check(same, "matrix paper is deterministic");
+    check(std::string(qp::matrixShapeName(3)) == "diamond", "matrix shape names");
+}
+
 } // namespace
 
 int main()
@@ -2761,6 +2867,7 @@ int main()
     testBetting();
     testBettingKinds();
     testMultitask();
+    testMatrix();
     testOrderBook();
     testBookVariants();
     testBookHalfwayChoices();

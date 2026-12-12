@@ -15,6 +15,7 @@ add_library(quantcore STATIC
     include/quantcore/statistics.hpp
     include/quantcore/betting.hpp
     include/quantcore/multitask.hpp
+    include/quantcore/matrix.hpp
     include/quantcore/orderbook.hpp
     include/quantcore/fermi.hpp
     include/quantcore/calendar.hpp
@@ -36,6 +37,7 @@ add_library(quantcore STATIC
     src/statistics.cpp
     src/betting.cpp
     src/multitask.cpp
+    src/matrix.cpp
     src/orderbook.cpp
     src/fermi.cpp
     src/calendar.cpp

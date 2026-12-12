@@ -195,6 +195,8 @@ Page {
                 parts.push("Digits best: " + StatsStore.best("memory-digits").toFixed(0))
             return parts.join("  ·  ")
         }
+        case "matrix":
+            return StatsStore.hasScores("matrix") ? "Best: " + StatsStore.best("matrix").toFixed(0) + " / 15" : ""
         case "multitask": {
             if (!StatsStore.hasScores("multitask"))
                 return ""
