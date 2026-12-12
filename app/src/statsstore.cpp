@@ -18,6 +18,8 @@
 
 namespace {
 constexpr int kMaxEntriesPerGame = 500;
+// Daily workouts are kept far longer: the streak and the day count are worked out from them.
+constexpr int kMaxDailyEntries = 10000;
 }
 
 StatsStore::StatsStore(QObject* parent)
@@ -82,7 +84,8 @@ bool StatsStore::record(const QString& game, double score, const QVariantMap& de
     if (!details.isEmpty())
         entry[QStringLiteral("details")] = QJsonObject::fromVariantMap(details);
     entries.append(entry);
-    while (entries.size() > kMaxEntriesPerGame)
+    const int cap = game == QLatin1String("daily") ? kMaxDailyEntries : kMaxEntriesPerGame;
+    while (entries.size() > cap)
         entries.removeFirst();
     games_[game] = entries;
 

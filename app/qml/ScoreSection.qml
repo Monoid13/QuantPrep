@@ -13,7 +13,9 @@ SectionCard {
     property var formatAverage: (v) => v.toFixed(1)
 
     readonly property bool hasAny: {
-        StatsStore.revision
+        // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
+        if (StatsStore.revision < 0)
+            return false
         for (const e of entries)
             if (StatsStore.hasScores(e.key))
                 return true
@@ -29,7 +31,7 @@ SectionCard {
         model: section.entries
         ColumnLayout {
             required property var modelData
-            readonly property bool has: { StatsStore.revision; return StatsStore.hasScores(modelData.key) }
+            readonly property bool has: StatsStore.revision >= 0 && StatsStore.hasScores(modelData.key)
             Layout.fillWidth: true
             visible: has
             spacing: 8
@@ -39,21 +41,21 @@ SectionCard {
                 StatTile {
                     label: "Best"
                     valueColor: modelData.color
-                    value: { StatsStore.revision; return section.format(StatsStore.best(modelData.key)) }
+                    value: StatsStore.revision >= 0 ? section.format(StatsStore.best(modelData.key)) : ""
                 }
                 StatTile {
                     label: "Avg (last 10)"
-                    value: { StatsStore.revision; return section.formatAverage(StatsStore.average(modelData.key, 10)) }
+                    value: StatsStore.revision >= 0 ? section.formatAverage(StatsStore.average(modelData.key, 10)) : ""
                 }
                 StatTile {
                     label: "Played"
-                    value: { StatsStore.revision; return StatsStore.plays(modelData.key) }
+                    value: StatsStore.revision >= 0 ? StatsStore.plays(modelData.key) : ""
                 }
             }
             LineChart {
                 Layout.fillWidth: true
                 implicitHeight: 100
-                series: { StatsStore.revision; return [{ values: StatsStore.recentScores(modelData.key, 30), color: modelData.color }] }
+                series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores(modelData.key, 30), color: modelData.color }] : []
             }
         }
     }

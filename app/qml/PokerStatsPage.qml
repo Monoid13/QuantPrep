@@ -8,8 +8,8 @@ Page {
     title: "Poker stats"
     background: Rectangle { color: Theme.background }
 
-    readonly property var s: { PokerData.revision; return PokerData.summary() }
-    readonly property var hands: { PokerData.revision; return PokerData.recentHands(60) }
+    readonly property var s: PokerData.revision >= 0 ? PokerData.summary() : ({})
+    readonly property var hands: PokerData.revision >= 0 ? PokerData.recentHands(60) : []
     readonly property var gradeColors: [Theme.accent, Theme.accent, Theme.warning, Theme.orange, Theme.danger]
 
     function signed(v, d) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) }

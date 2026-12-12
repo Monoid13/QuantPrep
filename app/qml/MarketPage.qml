@@ -111,19 +111,19 @@ Page {
                 }
                 RowLayout {
                     spacing: 8
-                    visible: { StatsStore.revision; return StatsStore.hasScores("market") }
+                    visible: StatsStore.revision >= 0 && StatsStore.hasScores("market")
                     StatTile {
                         label: "Best P&L"
                         valueColor: Theme.accent
-                        value: { StatsStore.revision; return page.money(StatsStore.best("market")) }
+                        value: StatsStore.revision >= 0 ? page.money(StatsStore.best("market")) : ""
                     }
                     StatTile {
                         label: "Avg (last 10)"
-                        value: { StatsStore.revision; return page.money(StatsStore.average("market", 10)) }
+                        value: StatsStore.revision >= 0 ? page.money(StatsStore.average("market", 10)) : ""
                     }
                     StatTile {
                         label: "Played"
-                        value: { StatsStore.revision; return StatsStore.plays("market") }
+                        value: StatsStore.revision >= 0 ? StatsStore.plays("market") : ""
                     }
                 }
             }
@@ -363,7 +363,7 @@ Page {
                 LineChart {
                     Layout.fillWidth: true
                     referenceValue: 0
-                    series: { StatsStore.revision; return [{ values: StatsStore.recentScores("market", 30), color: Theme.accent }] }
+                    series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("market", 30), color: Theme.accent }] : []
                 }
             }
 

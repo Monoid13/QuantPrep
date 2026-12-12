@@ -56,7 +56,13 @@ Item {
 
     // For the page's Keys.onPressed; returns true when the key was used.
     function handleKey(event) {
+        // Tab and Backtab are always taken during a run (Tab skips a question): left alone they move the focus
+        // to the toolbar's back button, where the next Space would leave the run.
+        if ((revealing || runner.running) && event.key === Qt.Key_Backtab)
+            return true
         if (revealing) {
+            if (event.key === Qt.Key_Tab)
+                return true
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                 proceed()
                 return true
@@ -253,8 +259,11 @@ Item {
 
         // Inputs, or the verdict on the last answer, in the same space.
         Item {
-            Layout.fillWidth: true
+            // Side by side, the inputs get a fixed share of the width; otherwise the question column takes
+            // nearly all of it and squeezes the keypad.
+            Layout.fillWidth: !drill.wide
             Layout.fillHeight: drill.wide
+            Layout.preferredWidth: drill.wide ? Math.min(drill.width * 0.4, 420) : -1
             Layout.maximumWidth: drill.wide ? drill.width * 0.45 : Theme.maxContentWidth
             Layout.alignment: Qt.AlignHCenter
             // The verdict on a choice question gets more room than the short answers it replaces.
@@ -393,7 +402,7 @@ Item {
                                 Layout.fillWidth: true
                                 visible: (drill.runner.last.given || "") !== ""
                                 text: "You: " + (drill.runner.last.given || "")
-                                color: Theme.danger
+                                color: drill.gradeColor(drill.runner.last.grade)
                                 wrapMode: Text.WordWrap
                             }
                             Label {

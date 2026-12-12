@@ -10,7 +10,7 @@ Page {
     title: "Progress"
     background: Rectangle { color: Theme.background }
 
-    readonly property bool hasZetamac: { StatsStore.revision; return StatsStore.hasScores("zetamac") }
+    readonly property bool hasZetamac: StatsStore.revision >= 0 && StatsStore.hasScores("zetamac")
 
     // ---- Back up & restore ----
     property string backupMessage: ""
@@ -173,22 +173,22 @@ Page {
                 StatTile {
                     label: "Best"
                     valueColor: Theme.accent
-                    value: { StatsStore.revision; return StatsStore.best("zetamac").toFixed(0) }
+                    value: StatsStore.revision >= 0 ? StatsStore.best("zetamac").toFixed(0) : ""
                 }
                 StatTile {
                     label: "Avg (last 10)"
-                    value: { StatsStore.revision; return StatsStore.average("zetamac", 10).toFixed(1) }
+                    value: StatsStore.revision >= 0 ? StatsStore.average("zetamac", 10).toFixed(1) : ""
                 }
                 StatTile {
                     label: "Played"
-                    value: { StatsStore.revision; return StatsStore.plays("zetamac") }
+                    value: StatsStore.revision >= 0 ? StatsStore.plays("zetamac") : ""
                 }
             }
             LineChart {
                 Layout.fillWidth: true
                 implicitHeight: 120
                 visible: page.hasZetamac
-                series: { StatsStore.revision; return [{ values: StatsStore.recentScores("zetamac", 30), color: Theme.accent }] }
+                series: StatsStore.revision >= 0 ? [{ values: StatsStore.recentScores("zetamac", 30), color: Theme.accent }] : []
             }
         }
 
@@ -269,7 +269,9 @@ Page {
                 RowLayout {
                     Layout.fillWidth: true
                     readonly property var counts: {
-                        QuestionBank.revision
+                        // Compiled bindings drop a bare `X.revision` statement, so it is read in a condition.
+                        if (QuestionBank.revision < 0)
+                            return ({})
                         return page.categoryCounts(modelData)
                     }
                     Label { Layout.fillWidth: true; text: modelData; elide: Text.ElideRight }
