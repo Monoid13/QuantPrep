@@ -1,4 +1,4 @@
-# QuantPrep
+# Toilet Trading
 
 A C++ / Qt Quick mobile app for preparing for quant trading interviews and online assessments.
 It runs on Android and iOS, and on desktop for development.
