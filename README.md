@@ -1,4 +1,4 @@
-# Toilet Prep
+# Toilet Trading
 
 (Formerly QuantPrep; existing installs keep their data.)
 
