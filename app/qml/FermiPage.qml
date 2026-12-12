@@ -29,6 +29,11 @@ Page {
                                           ? "Ask must be at least the bid" : ""
 
     function handleBack() {
+        // On the last reveal the game is already recorded: Back goes on to the results.
+        if (revealing && game.finished) {
+            next()
+            return true
+        }
         if (game.running || revealing) {
             revealing = false
             game.reset()
@@ -150,7 +155,10 @@ Page {
                 page.next()
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape) {
-                page.end()
+                if (game.finished)
+                    page.next()
+                else
+                    page.end()
                 event.accepted = true
             }
             return
@@ -350,245 +358,262 @@ Page {
             id: play
             readonly property bool compact: height < 640
             readonly property var shown: game.lastRound
+            readonly property bool wide: width > height * 1.2
 
-            ColumnLayout {
+            // Phones: one column. Landscape: the question on the left, the quote (or the reveal) on the right.
+            GridLayout {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.topMargin: 4
                 anchors.bottomMargin: Theme.gutter
-                width: Math.min(parent.width - Theme.gutter * 2, Theme.maxContentWidth)
-                spacing: play.compact ? 6 : 10
+                width: Math.min(parent.width - Theme.gutter * 2, play.wide ? 1000 : Theme.maxContentWidth)
+                columns: play.wide ? 2 : 1
+                columnSpacing: 20
+                rowSpacing: play.compact ? 6 : 10
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Label {
-                        text: "Q " + Math.min(game.round + (page.revealing ? 0 : 1), game.rounds) + " / " + game.rounds
-                        color: Theme.textMuted
-                    }
-                    Item { Layout.fillWidth: true }
-                    Label { text: "Points"; color: Theme.textMuted }
-                    Label {
-                        text: game.total
-                        font.pixelSize: 20
-                        font.bold: true
-                        color: Theme.accent
-                    }
-                    Button {
-                        flat: true
-                        text: "End"
-                        implicitHeight: 36
-                        topInset: 0
-                        bottomInset: 0
-                        focusPolicy: Qt.NoFocus
-                        onClicked: page.end()
-                    }
-                }
-
-                TimerBar {
-                    Layout.fillWidth: true
-                    visible: game.shotClock
-                    timeLeft: page.clockLeft
-                    total: game.shotSeconds
-                }
-
-                // The question (or, after a quote, the one just answered).
-                Rectangle {
+                ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: 70
-                    radius: Theme.radius
-                    color: Theme.surface
-                    border.color: Theme.border
-
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 4
+                    Layout.preferredWidth: 1
+                    spacing: play.compact ? 6 : 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
                         Label {
-                            Layout.fillWidth: true
-                            text: page.revealing ? play.shown.category : game.category
-                            color: Theme.warning
-                            font.pixelSize: 11
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: page.revealing ? play.shown.prompt : game.prompt
-                            wrapMode: Text.WordWrap
-                            // Short prompts such as 2³⁷ or 16! big, sentences smaller.
-                            font.pixelSize: text.length <= 24 ? 34 : Math.max(16, Math.min(22, play.width * 0.055))
-                            font.bold: true
-                            fontSizeMode: Text.Fit
-                            minimumPixelSize: 12
-                            color: Theme.text
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            readonly property string unitText: page.revealing ? play.shown.unit : game.unit
-                            visible: unitText !== ""
-                            text: "(" + unitText + ")"
+                            text: "Q " + Math.min(game.round + (page.revealing ? 0 : 1), game.rounds) + " / " + game.rounds
                             color: Theme.textMuted
-                            font.pixelSize: 13
-                            elide: Text.ElideRight
+                        }
+                        Item { Layout.fillWidth: true }
+                        Label { text: "Points"; color: Theme.textMuted }
+                        Label {
+                            text: game.total
+                            font.pixelSize: 20
+                            font.bold: true
+                            color: Theme.accent
+                        }
+                        Button {
+                            flat: true
+                            text: "End"
+                            implicitHeight: 36
+                            topInset: 0
+                            bottomInset: 0
+                            focusPolicy: Qt.NoFocus
+                            onClicked: page.end()
+                        }
+                    }
+
+                    TimerBar {
+                        Layout.fillWidth: true
+                        visible: game.shotClock
+                        timeLeft: page.clockLeft
+                        total: game.shotSeconds
+                    }
+
+                    // The question (or, after a quote, the one just answered).
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 70
+                        radius: Theme.radius
+                        color: Theme.surface
+                        border.color: Theme.border
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 4
+                            Label {
+                                Layout.fillWidth: true
+                                text: page.revealing ? play.shown.category : game.category
+                                color: Theme.warning
+                                font.pixelSize: 11
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: page.revealing ? play.shown.prompt : game.prompt
+                                wrapMode: Text.WordWrap
+                                // Short prompts such as 2³⁷ or 16! big, sentences smaller.
+                                font.pixelSize: text.length <= 24 ? 34 : Math.max(16, Math.min(22, play.width * 0.055))
+                                font.bold: true
+                                fontSizeMode: Text.Fit
+                                minimumPixelSize: 12
+                                color: Theme.text
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                readonly property string unitText: page.revealing ? play.shown.unit : game.unit
+                                visible: unitText !== ""
+                                text: "(" + unitText + ")"
+                                color: Theme.textMuted
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                            }
                         }
                     }
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    visible: !page.revealing
-                    spacing: 10
-                    QuoteField {
-                        label: "BID (LOW)"
-                        text: page.bidText
-                        value: page.bidValue
-                        active: !page.editingAsk
-                        onTapped: { page.editingAsk = false; page.forceActiveFocus() }
-                    }
-                    QuoteField {
-                        label: "ASK (HIGH)"
-                        text: page.askText
-                        value: page.askValue
-                        active: page.editingAsk
-                        onTapped: { page.editingAsk = true; page.forceActiveFocus() }
-                    }
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    visible: !page.revealing && page.marketError !== ""
-                    horizontalAlignment: Text.AlignHCenter
-                    text: page.marketError
-                    color: Theme.danger
-                    font.pixelSize: 13
-                    font.bold: true
-                }
-
-                // Keypad: digits, point, back and the suffixes, then Clear and Quote.
-                GridLayout {
-                    Layout.fillWidth: true
-                    // Fixed share of the height; the question card takes what is left.
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: Math.max(180, Math.min(260, play.height * 0.36))
-                    visible: !page.revealing
-                    columns: 4
-                    rowSpacing: play.compact ? 5 : 7
-                    columnSpacing: 7
-
-                    Repeater {
-                        model: ["1", "2", "3", "k", "4", "5", "6", "M", "7", "8", "9", "B", ".", "0", "back", "T"]
-                        KeypadButton {
-                            required property string modelData
-                            Layout.minimumHeight: 36
-                            label: modelData === "back" ? "⌫" : modelData
-                            emphasised: !/^[0-9.]$/.test(modelData)
-                            onTapped: page.press(modelData)
+                    Layout.fillHeight: play.wide
+                    Layout.preferredWidth: 1
+                    spacing: play.compact ? 6 : 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !page.revealing
+                        spacing: 10
+                        QuoteField {
+                            label: "BID (LOW)"
+                            text: page.bidText
+                            value: page.bidValue
+                            active: !page.editingAsk
+                            onTapped: { page.editingAsk = false; page.forceActiveFocus() }
+                        }
+                        QuoteField {
+                            label: "ASK (HIGH)"
+                            text: page.askText
+                            value: page.askValue
+                            active: page.editingAsk
+                            onTapped: { page.editingAsk = true; page.forceActiveFocus() }
                         }
                     }
-                }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !page.revealing
-                    spacing: 10
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !page.revealing && page.marketError !== ""
+                        horizontalAlignment: Text.AlignHCenter
+                        text: page.marketError
+                        color: Theme.danger
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+
+                    // Keypad: digits, point, back and the suffixes, then Clear and Quote.
+                    GridLayout {
+                        Layout.fillWidth: true
+                        // On phones a fixed share of the height; the question card takes what is left.
+                        Layout.fillHeight: play.wide
+                        Layout.preferredHeight: play.wide ? -1 : Math.max(180, Math.min(260, play.height * 0.36))
+                        visible: !page.revealing
+                        columns: 4
+                        rowSpacing: play.compact ? 5 : 7
+                        columnSpacing: 7
+
+                        Repeater {
+                            model: ["1", "2", "3", "k", "4", "5", "6", "M", "7", "8", "9", "B", ".", "0", "back", "T"]
+                            KeypadButton {
+                                required property string modelData
+                                Layout.minimumHeight: 36
+                                label: modelData === "back" ? "⌫" : modelData
+                                emphasised: !/^[0-9.]$/.test(modelData)
+                                onTapped: page.press(modelData)
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !page.revealing
+                        spacing: 10
+                        AccentButton {
+                            Layout.preferredWidth: 1
+                            implicitHeight: play.compact ? 46 : 52
+                            outlined: true
+                            focusPolicy: Qt.NoFocus
+                            text: "Clear"
+                            onClicked: { page.press("clear"); page.forceActiveFocus() }
+                        }
+                        AccentButton {
+                            Layout.preferredWidth: 2
+                            implicitHeight: play.compact ? 46 : 52
+                            focusPolicy: Qt.NoFocus
+                            enabled: page.marketValid
+                            text: page.marketValid ? "Quote " + page.shortValue(page.bidValue) + " – " + page.shortValue(page.askValue) : "Quote"
+                            onClicked: page.submit()
+                        }
+                    }
+
+                    // The reveal replaces the keypad.
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: reveal.implicitHeight + 28
+                        visible: page.revealing
+                        radius: Theme.radius
+                        color: Theme.surface
+                        border.color: play.shown.hit ? Theme.accent : Theme.danger
+                        border.width: 2
+
+                        ColumnLayout {
+                            id: reveal
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 6
+
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Truth"
+                                color: Theme.textMuted
+                                font.pixelSize: 13
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: play.shown.truthText !== undefined ? play.shown.truthText : ""
+                                font.pixelSize: 28
+                                font.bold: true
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: 14
+                                color: Theme.text
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                text: !play.shown.quoted ? "No quote: the clock ran out"
+                                      : play.shown.side === "inside" ? "Your market " + play.shown.bidText + " – " + play.shown.askText + "  ✓ inside"
+                                      : play.shown.side === "above" ? "Above your ask: they buy from you at " + play.shown.askText
+                                      : "Below your bid: they sell to you at " + play.shown.bidText
+                                color: play.shown.hit ? Theme.accent : Theme.danger
+                                font.pixelSize: 15
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "+" + (play.shown.points !== undefined ? play.shown.points : 0) + " points"
+                                      + (play.shown.hit && play.shown.points === 0 ? " (too wide)" : "")
+                                color: play.shown.points > 0 ? Theme.accent : Theme.textMuted
+                                font.pixelSize: 26
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                horizontalAlignment: Text.AlignHCenter
+                                text: play.shown.explanation !== undefined ? play.shown.explanation : ""
+                                color: Theme.textMuted
+                                font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+
                     AccentButton {
-                        Layout.preferredWidth: 1
-                        implicitHeight: play.compact ? 46 : 52
-                        outlined: true
+                        Layout.fillWidth: true
+                        visible: page.revealing
                         focusPolicy: Qt.NoFocus
-                        text: "Clear"
-                        onClicked: { page.press("clear"); page.forceActiveFocus() }
+                        text: game.finished ? "See results" : "Next"
+                        onClicked: page.next()
                     }
-                    AccentButton {
-                        Layout.preferredWidth: 2
-                        implicitHeight: play.compact ? 46 : 52
-                        focusPolicy: Qt.NoFocus
-                        enabled: page.marketValid
-                        text: page.marketValid ? "Quote " + page.shortValue(page.bidValue) + " – " + page.shortValue(page.askValue) : "Quote"
-                        onClicked: page.submit()
-                    }
-                }
-
-                // The reveal replaces the keypad.
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: reveal.implicitHeight + 28
-                    visible: page.revealing
-                    radius: Theme.radius
-                    color: Theme.surface
-                    border.color: play.shown.hit ? Theme.accent : Theme.danger
-                    border.width: 2
-
-                    ColumnLayout {
-                        id: reveal
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 14
-                        spacing: 6
-
-                        Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "Truth"
-                            color: Theme.textMuted
-                            font.pixelSize: 13
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: play.shown.truthText !== undefined ? play.shown.truthText : ""
-                            font.pixelSize: 28
-                            font.bold: true
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 14
-                            color: Theme.text
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            text: !play.shown.quoted ? "No quote: the clock ran out"
-                                  : play.shown.side === "inside" ? "Your market " + play.shown.bidText + " – " + play.shown.askText + "  ✓ inside"
-                                  : play.shown.side === "above" ? "Above your ask: they buy from you at " + play.shown.askText
-                                  : "Below your bid: they sell to you at " + play.shown.bidText
-                            color: play.shown.hit ? Theme.accent : Theme.danger
-                            font.pixelSize: 15
-                            font.bold: true
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "+" + (play.shown.points !== undefined ? play.shown.points : 0) + " points"
-                            color: play.shown.points > 0 ? Theme.accent : Theme.textMuted
-                            font.pixelSize: 26
-                            font.bold: true
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            visible: text !== ""
-                            horizontalAlignment: Text.AlignHCenter
-                            text: play.shown.explanation !== undefined ? play.shown.explanation : ""
-                            color: Theme.textMuted
-                            font.pixelSize: 12
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                }
-
-                AccentButton {
-                    Layout.fillWidth: true
-                    visible: page.revealing
-                    focusPolicy: Qt.NoFocus
-                    text: game.finished ? "See results" : "Next"
-                    onClicked: page.next()
                 }
             }
         }

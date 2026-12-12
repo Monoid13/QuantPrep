@@ -664,6 +664,54 @@ void testMultitask()
     }
 }
 
+// Replays "1. Limit BUY 1,500 @ 25.41", "2. Market SELL 700" or "3. Cancel 500 of the bid @ 25.40" on `book`.
+// False when the text does not parse or a cancel names a level (or more size) that the book does not have.
+bool replayBookEvent(qp::OrderBook& book, const std::string& event)
+{
+    std::string text = event.substr(event.find(". ") + 2);
+    const auto number = [](const std::string& s) {
+        std::string digits;
+        for (char c : s)
+            if (std::isdigit(static_cast<unsigned char>(c)))
+                digits += c;
+        return std::atoi(digits.c_str());
+    };
+    const std::size_t at = text.find(" @ ");
+    const int price = at == std::string::npos ? 0 : number(text.substr(at + 3));
+    if (text.rfind("Market ", 0) == 0) {
+        const bool buy = text.find("BUY") != std::string::npos;
+        book = qp::applyMarket(book, buy ? qp::Side::Buy : qp::Side::Sell, number(text.substr(text.find(' ', 7))));
+        return true;
+    }
+    if (text.rfind("Limit ", 0) == 0 && at != std::string::npos) {
+        const bool buy = text.find("BUY") != std::string::npos;
+        const std::size_t sizeAt = text.find(' ', 6);
+        book = qp::applyLimit(book, buy ? qp::Side::Buy : qp::Side::Sell, price, number(text.substr(sizeAt, at - sizeAt)));
+        return true;
+    }
+    if (text.rfind("Cancel ", 0) == 0 && at != std::string::npos) {
+        const bool bid = text.find("of the bid") != std::string::npos;
+        const int quantity = number(text.substr(7, text.find(" of the") - 7));
+        const auto& levels = bid ? book.bids : book.asks;
+        bool found = false;
+        for (const auto& l : levels)
+            found = found || (l.price == price && l.size >= quantity);
+        if (!found)
+            return false;
+        book = qp::applyCancel(book, bid ? qp::Side::Buy : qp::Side::Sell, price, quantity);
+        return true;
+    }
+    return false;
+}
+
+std::string withThousands(int n)
+{
+    std::string s = std::to_string(n);
+    for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3)
+        s.insert(static_cast<std::size_t>(i), ",");
+    return s;
+}
+
 void testOrderBook()
 {
     qp::OrderBook book;
@@ -738,8 +786,31 @@ void testOrderBook()
             }
             if (category == qp::BookCategory::Tape)
                 check(q.tape.size() >= 5 && q.tape.size() <= 6, "five or six prints on the tape");
-            if (category == qp::BookCategory::MultiEvent)
+            if (category == qp::BookCategory::MultiEvent) {
                 check(q.events.size() >= 2 && q.events.size() <= 3, "two or three events");
+                // Small screens show three levels a side: the events must play out on those alone.
+                qp::OrderBook shown = q.book;
+                shown.bids.resize(3);
+                shown.asks.resize(3);
+                bool ok = true;
+                for (const std::string& e : q.events)
+                    ok = ok && replayBookEvent(shown, e) && shown.valid();
+                check(ok, "order sequence playable on the top three levels: " + q.events.back());
+                if (ok) {
+                    std::string expected;
+                    if (q.text.find("size at the best bid") != std::string::npos)
+                        expected = withThousands(shown.bids.front().size) + " lots";
+                    else if (q.text.find("size at the best ask") != std::string::npos)
+                        expected = withThousands(shown.asks.front().size) + " lots";
+                    else if (q.text.find("spread") != std::string::npos)
+                        expected = std::to_string(shown.spread()) + "\xC2\xA2";
+                    else if (q.text.find("best bid") != std::string::npos)
+                        expected = qp::formatCents(shown.bestBid());
+                    else
+                        expected = qp::formatCents(shown.bestAsk());
+                    check(q.answer == expected, "order sequence answer from the top three levels: " + q.text);
+                }
+            }
         }
     }
 

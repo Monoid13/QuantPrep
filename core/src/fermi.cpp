@@ -163,7 +163,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                         "", t,
                         "Round each to the nearest ten: " + std::to_string(round1(a)) + " " + kTimes + " " + std::to_string(round1(b)) + " "
                             + kTimes + " " + std::to_string(round1(c)) + " = " + full(rough) + ". Exactly " + std::to_string(a) + " "
-                            + kTimes + " " + std::to_string(b) + " = " + std::to_string(a * b) + ", " + kTimes + " "
+                            + kTimes + " " + std::to_string(b) + " = " + full(static_cast<double>(a) * b) + ", " + kTimes + " "
                             + std::to_string(c) + " = " + full(t) + ".",
                         1);
         }
@@ -238,7 +238,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
             const double t = std::sqrt(static_cast<double>(n));
             return make("Powers & roots", kRoot + commas(n), "", t,
                         "Pair the digits from the right: " + article(digits) + " " + std::to_string(digits) + "-digit number has a square root with "
-                            + std::to_string((digits + 1) / 2) + " digits before the point. " + kRoot + commas(n) + " = "
+                            + std::to_string((digits + 1) / 2) + " digits before the point. " + kRoot + commas(n) + " " + kAbout + " "
                             + full(t) + ".",
                         2);
         }
@@ -249,7 +249,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
             const double t = std::cbrt(static_cast<double>(n));
             return make("Powers & roots", kCube + commas(n), "", t,
                         "Group the digits in threes from the right: " + article(digits) + " " + std::to_string(digits) + "-digit number has a cube root with "
-                            + std::to_string((digits + 2) / 3) + " digits before the point. " + kCube + commas(n) + " = "
+                            + std::to_string((digits + 2) / 3) + " digits before the point. " + kCube + commas(n) + " " + kAbout + " "
                             + full(t) + ".",
                         2);
         }
