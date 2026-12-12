@@ -14,6 +14,7 @@ add_library(quantcore STATIC
     include/quantcore/betting.hpp
     include/quantcore/multitask.hpp
     include/quantcore/orderbook.hpp
+    include/quantcore/fermi.hpp
     src/rational.cpp
     src/arithmetic.cpp
     src/answer_check.cpp
@@ -28,6 +29,7 @@ add_library(quantcore STATIC
     src/betting.cpp
     src/multitask.cpp
     src/orderbook.cpp
+    src/fermi.cpp
 )
 
 target_include_directories(quantcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

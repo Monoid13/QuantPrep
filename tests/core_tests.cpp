@@ -2,6 +2,7 @@
 #include "quantcore/balloon.hpp"
 #include "quantcore/betting.hpp"
 #include "quantcore/eighty.hpp"
+#include "quantcore/fermi.hpp"
 #include "quantcore/etfsim.hpp"
 #include "quantcore/market.hpp"
 #include "quantcore/multitask.hpp"
@@ -785,6 +786,137 @@ void testOrderBook()
     }
 }
 
+void testFermi()
+{
+    const auto parsed = [](const char* text, double expected) {
+        const auto v = qp::parseQuantity(text);
+        return v.has_value() && std::abs(*v - expected) <= 1e-9 * expected;
+    };
+    check(parsed("2.5M", 2.5e6) && parsed("40k", 4e4) && parsed("40K", 4e4) && parsed("1,200", 1200) && parsed("3B", 3e9)
+              && parsed("1.5T", 1.5e12) && parsed("0.95", 0.95) && parsed(" 7 ", 7) && parsed("2.5m", 2.5e6) && parsed("6t", 6e12),
+          "parse quantities with suffixes");
+    for (const char* bad : {"", "k", "-3", "0", "2.5MM", "abc", "1.2.3", "0.0", "M5", "1 000", " "})
+        check(!qp::parseQuantity(bad).has_value(), std::string("reject quantity '") + bad + "'");
+
+    check(qp::formatQuantity(1234567) == "1.23M" && qp::formatQuantity(999) == "999" && qp::formatQuantity(9.81) == "9.81"
+              && qp::formatQuantity(1e12) == "1T" && qp::formatQuantity(42.195) == "42.2" && qp::formatQuantity(0.0123) == "0.0123"
+              && qp::formatQuantity(999950) == "1M" && qp::formatQuantity(384400) == "384k" && qp::formatQuantity(2.5e9) == "2.5B"
+              && qp::formatQuantity(1000) == "1k" && qp::formatQuantity(99.96) == "100",
+          "format quantities to three significant figures");
+    check(qp::formatFull(331449281) == "331,449,281" && qp::formatFull(9.80665) == "9.80665" && qp::formatFull(42.195) == "42.195"
+              && qp::formatFull(5.0) == "5" && qp::formatFull(9461000000000) == "9,461,000,000,000",
+          "format quantities in full");
+
+    const auto points = [](double bid, double ask, double truth) { return qp::scoreFermiQuote(bid, ask, truth).points; };
+    check(points(1, 2, 1.5) == 85 && points(1, 3, 2) == 76 && points(1, 10, 5) == 50 && points(1, 100, 50) == 0, "Fermi points for hits");
+    const auto exact = qp::scoreFermiQuote(5, 5, 5);
+    check(exact.points == 100 && exact.hit && exact.quoted, "a zero-width hit scores 100");
+    const auto above = qp::scoreFermiQuote(1, 2, 4);
+    check(above.points == 0 && !above.hit && std::abs(above.missDecades - std::log10(2.0)) < 1e-12, "missing by a factor of 2 scores 0");
+    check(points(1, 2, 2.2) >= 60 && points(1, 2, 2.2) <= 68, "a near miss still scores");
+    check(qp::scoreFermiQuote(2, 4, 2).hit && qp::scoreFermiQuote(2, 4, 4).hit, "the bid and the ask count as inside");
+    for (double w : {1.5, 2.0, 4.0, 10.0})
+        check(points(10 / w, 10 * w, 10) <= points(10 / std::sqrt(w), 10 * std::sqrt(w), 10), "widening a hit never helps");
+
+    // Properness: with log10(truth) ~ N(0, 0.3), quoting the 10th-90th percentiles beats narrower and wider ranges.
+    {
+        qp::Random r(42);
+        const double sd = 0.3;
+        double p1090 = 0, p2575 = 0, p0298 = 0;
+        const int samples = 20000;
+        for (int i = 0; i < samples; ++i) {
+            const double truth = std::pow(10.0, r.normal(0, sd));
+            const auto pen = [&](double z) { return qp::scoreFermiQuote(std::pow(10.0, -z * sd), std::pow(10.0, z * sd), truth).penalty; };
+            p1090 += pen(1.2816);
+            p2575 += pen(0.6745);
+            p0298 += pen(2.0537);
+        }
+        check(p1090 < p2575 && p1090 < p0298, "the 80% range minimises the expected penalty");
+    }
+
+    qp::Random rng(99);
+    for (int tier = 1; tier <= 3; ++tier)
+        for (int i = 0; i < 1000; ++i) {
+            const auto q = qp::generateFermiComputed(rng, tier);
+            check(std::isfinite(q.truth) && q.truth > 0 && q.truth < 1e15, "computed Fermi truth in range: " + q.prompt);
+            check(!q.explanation.empty() && !q.prompt.empty() && !q.category.empty() && q.computed && q.tier == tier,
+                  "computed Fermi question complete: " + q.prompt);
+        }
+    check(qp::fermiChoose(49, 6) == 13983816, "C(49, 6)");
+    check(std::abs(qp::fermiChoose(40, 20) / 137846528820.0 - 1) < 1e-9, "C(40, 20)");
+    check(qp::fermiFactorial(15) == 1307674368000.0, "15!");
+    check(std::abs(qp::couponCollector(6) - 14.7) < 1e-9, "coupon collector for a die");
+    {
+        bool sawCoin = false;
+        for (int i = 0; i < 3000 && !sawCoin; ++i) {
+            const auto q = qp::generateFermiComputed(rng, 3);
+            if (q.prompt == "Expected tosses of a fair coin until 10 heads in a row") {
+                check(q.truth == 2046, "ten heads in a row take 2,046 tosses on average");
+                sawCoin = true;
+            }
+        }
+        check(sawCoin, "the coin-run question comes up");
+    }
+
+    const auto& facts = qp::fermiFacts();
+    check(facts.size() == 36, "36 Fermi facts");
+    for (std::size_t i = 0; i < facts.size(); ++i) {
+        check(facts[i].truth > 0 && !facts[i].unit.empty() && !facts[i].category.empty() && !facts[i].computed, "Fermi fact complete: " + facts[i].prompt);
+        for (std::size_t j = i + 1; j < facts.size(); ++j)
+            check(facts[i].prompt != facts[j].prompt, "Fermi fact prompts are unique");
+    }
+    const auto factTruth = [&](const std::string& start) {
+        for (const auto& f : facts)
+            if (f.prompt.rfind(start, 0) == 0)
+                return f.truth;
+        return -1.0;
+    };
+    check(factTruth("Height of Mount Everest") == 8849 && factTruth("Speed of light") == 299792 && factTruth("Keys on a standard") == 88,
+          "Fermi fact spot checks");
+
+    for (int p = 0; p < 200; ++p) {
+        const auto paper = qp::generateFermiPaper(rng);
+        check(paper.size() == 10, "ten Fermi questions");
+        const int tiers[10] = {1, 0, 1, 0, 2, 2, 0, 3, 0, 3};
+        for (std::size_t i = 0; i < paper.size(); ++i)
+            check(paper[i].computed == (tiers[i] != 0) && paper[i].tier == tiers[i], "Fermi paper order");
+        check(paper[1].prompt != paper[3].prompt && paper[1].prompt != paper[6].prompt && paper[1].prompt != paper[8].prompt
+                  && paper[3].prompt != paper[6].prompt && paper[3].prompt != paper[8].prompt && paper[6].prompt != paper[8].prompt,
+              "four different facts");
+    }
+
+    {
+        qp::Random r(5);
+        qp::FermiGame g;
+        check(!g.quote(1, 2), "no quotes before the start");
+        g.start(r);
+        check(!g.quote(0, 5) && !g.quote(5, 4) && !g.quote(-1, 2) && !g.quote(std::nan(""), 2) && g.round() == 0, "invalid quotes do not count");
+        g.timeout();
+        check(g.round() == 1 && g.total() == 0 && g.hits() == 0 && g.quotedCount() == 0 && !g.history()[0].score.quoted, "a timeout scores 0");
+        while (!g.finished())
+            g.quote(g.current().truth / 1.5, g.current().truth * 1.5);
+        g.timeout();
+        check(g.round() == 10 && g.hits() == 9 && g.quotedCount() == 9, "ten rounds, then nothing more");
+        int sum = 0;
+        for (const auto& round : g.history())
+            sum += round.score.points;
+        check(g.total() == sum, "total is the sum of the points");
+        check(std::abs(g.medianWidthFactor() - 2.25) < 1e-9, "median width");
+    }
+    {
+        qp::Random r(6);
+        qp::FermiGame g;
+        g.start(r);
+        while (!g.finished()) {
+            const double t = g.current().truth;
+            check(g.quote(t / 1.5, t * 1.5), "quote accepted");
+            const int pts = g.history().back().score.points;
+            check(pts >= 82 && pts <= 83, "a 1.5x market either side scores 82-83");
+        }
+        check(g.hits() == 10 && g.total() >= 820 && g.total() <= 830, "always inside");
+    }
+}
+
 } // namespace
 
 int main()
@@ -803,6 +935,7 @@ int main()
     testBetting();
     testMultitask();
     testOrderBook();
+    testFermi();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }

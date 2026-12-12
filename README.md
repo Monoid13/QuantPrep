@@ -33,6 +33,17 @@ of cards dealt from a deck), within a maximum width. Each round a sharp trader w
 bad quotes, customers trade on your spread, and one more item is revealed. Your position settles at the true total.
 Results show every quote against the fair value at the time.
 
+**Fermi Markets.** "Make me a market": ten unknown quantities, each with a unit, and for each a bid (your low) and an
+ask (your high) that should hold the truth about 80% of the time. Six are worked out from first principles and get
+harder as the game goes on (seconds in 17 days, 2³⁷, 14!, C(52, 5), cube roots, compound interest, daily volatility
+from annual, expected coin tosses until a run of heads); four come from a fixed bank of 36 facts (the distance to the
+Moon, the height of Everest, the US population). Quotes are scored in log space: the width of the market in factors
+of 10, plus ten times each factor of 10 by which the truth falls outside it, for up to 100 points a question. This
+interval score rewards quoting your honest 10th to 90th percentiles. A custom keypad takes numbers in full or with
+the suffixes k, M, B and T (thousand, million, billion, trillion). After each quote the truth is revealed with a
+shortcut or anchor, and the results show how many truths landed inside your markets and how wide they were. An
+optional 60-second clock per question keeps it brisk.
+
 **Order Book.** 20 multiple-choice questions in 10 minutes on reading a depth ladder the way a trader does: up to
 four levels of bids and asks with their sizes, plus the orders that arrive or the recent trade tape. They get harder
 in three steps: the best bid and ask, spread and mid, and the book after one order; sweep prices, microprice and
@@ -135,12 +146,12 @@ The layout adapts to the device:
 poker/           Hold'em engine: table, hand evaluator, equity, bots, coach, drills, course (no Qt dependency)
 core/            Portable C++17 logic (no Qt dependency)
   include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting, multitask,
-                       orderbook
+                       orderbook, fermi
 tests/           Unit tests for the engines (CTest)
 app/
   src/           Qt controllers exposed to QML (ZetamacGame, QuestionBank, StatsStore, DeviceInsets,
                  PokerData, PokerGame, PokerDrill, OptionsGame, BettingGame,
-                 MultitaskGame, OrderBookGame)
+                 MultitaskGame, OrderBookGame, FermiMarkets)
   qml/           User interface
   data/questions.json  Bundled question bank
 ```
