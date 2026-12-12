@@ -27,6 +27,11 @@ QtObject {
           tag: "TEST", page: "QuizPage", props: { kind: "sequences" }, keywords: "next term puzzle",
           statsKeys: ["sequences"],
           subtitle: "20 next-term puzzles in 10 minutes: second differences, interleaving, recurrences." },
+        { key: "estimates", name: "Quick Estimates", glyph: "≈×", tint: Theme.warning, section: "MENTAL MATHS",
+          tag: "ESTIMATE", page: "EstimatePage", keywords: "approximate rounding products ratios percent tolerance",
+          statsKeys: ["estimates"],
+          subtitle: "Three minutes of rough maths: products, quotients, percentages, roots and growth. "
+                    + "Within 5% scores a point." },
         { key: "probability", name: "Probability & EV", glyph: "%", tint: Theme.warning,
           section: "PROBABILITY & RISK", tag: "ESTIMATE", page: "QuizPage", props: { kind: "probability" },
           keywords: "expected value odds",

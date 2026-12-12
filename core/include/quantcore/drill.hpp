@@ -2,6 +2,7 @@
 
 #include "quantcore/arithmetic.hpp"
 #include "quantcore/eighty.hpp"
+#include "quantcore/estimation.hpp"
 #include "quantcore/fermi.hpp"
 #include "quantcore/options.hpp"
 #include "quantcore/orderbook.hpp"
@@ -21,7 +22,7 @@ enum class DrillKind { Choice, Integer, Estimate };
 enum class DrillGrade { Correct, Close, Wrong, Skipped };
 
 struct DrillItem {
-    std::string game;    // zetamac, eighty, sequences, probability, options, orderbook, fermi
+    std::string game;    // zetamac, eighty, sequences, estimates, probability, stats, options, orderbook, fermi
     std::string section; // for display: "80 in 8", "Order book", ...
     std::string topic;
     std::string prompt;  // UTF-8
@@ -56,6 +57,7 @@ std::string drillKey(const DrillItem& item);
 DrillItem drillFromArithmetic(const ArithmeticProblem& problem);
 DrillItem drillFromEighty(const EightyQuestion& question);
 DrillItem drillFromSequence(const SequencePuzzle& puzzle);
+DrillItem drillFromEstimation(const EstimationProblem& problem);
 DrillItem drillFromProbability(const ProbabilityQuestion& question);
 DrillItem drillFromOptions(const OptionsQuestion& question);
 DrillItem drillFromBook(const BookQuestion& question);

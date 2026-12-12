@@ -98,6 +98,12 @@ Page {
             entries: [{ key: "sequences", name: "", color: Theme.accent }]
         }
         ScoreSection {
+            title: "Quick estimates"
+            entries: [{ key: "estimates", name: "", color: Theme.warning }]
+            format: (v) => Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)
+            formatAverage: (v) => v.toFixed(1)
+        }
+        ScoreSection {
             title: "Probability & EV"
             entries: [{ key: "probability", name: "", color: Theme.accent }]
         }

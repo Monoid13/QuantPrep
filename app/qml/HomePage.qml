@@ -149,6 +149,11 @@ Page {
                    : ""
         case "sequences":
             return StatsStore.hasScores("sequences") ? "Best: " + StatsStore.best("sequences").toFixed(0) + " / 20" : ""
+        case "estimates":
+            return StatsStore.hasScores("estimates")
+                   ? "Best: " + scoreText(StatsStore.best("estimates")) + "  ·  Avg (last 10): "
+                     + StatsStore.average("estimates", 10).toFixed(1)
+                   : ""
         case "probability":
             return StatsStore.hasScores("probability") ? "Best: " + StatsStore.best("probability").toFixed(0) + " / 24" : ""
         case "balloons":

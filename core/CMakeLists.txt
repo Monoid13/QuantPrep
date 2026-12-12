@@ -7,6 +7,7 @@ add_library(quantcore STATIC
     include/quantcore/balloon.hpp
     include/quantcore/eighty.hpp
     include/quantcore/sequences.hpp
+    include/quantcore/estimation.hpp
     include/quantcore/probability.hpp
     include/quantcore/market.hpp
     include/quantcore/etfsim.hpp
@@ -26,6 +27,7 @@ add_library(quantcore STATIC
     src/balloon.cpp
     src/eighty.cpp
     src/sequences.cpp
+    src/estimation.cpp
     src/probability.cpp
     src/market.cpp
     src/etfsim.cpp

@@ -4,6 +4,7 @@
 #include "quantcore/calendar.hpp"
 #include "quantcore/drill.hpp"
 #include "quantcore/eighty.hpp"
+#include "quantcore/estimation.hpp"
 #include "quantcore/fermi.hpp"
 #include "quantcore/etfsim.hpp"
 #include "quantcore/market.hpp"
@@ -23,6 +24,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <optional>
@@ -2414,6 +2416,175 @@ void testBettingKinds()
     check(rules, "per game: no stated-chance wording twice, no other event more than twice");
 }
 
+// Rebuilds a Quick Estimates problem's text from its operands, the way the generator should have written it.
+std::string estimationTextFor(const qp::EstimationProblem& p)
+{
+    using K = qp::EstimationKind;
+    const auto f = [](double v) { return qp::formatEstimationNumber(v); };
+    const std::string times = " \xC3\x97 ", divide = " \xC3\xB7 ";
+    const std::vector<double>& o = p.operands;
+    static const char* const sup[10] = {"\xE2\x81\xB0", "\xC2\xB9", "\xC2\xB2", "\xC2\xB3", "\xE2\x81\xB4",
+                                        "\xE2\x81\xB5", "\xE2\x81\xB6", "\xE2\x81\xB7", "\xE2\x81\xB8", "\xE2\x81\xB9"};
+    switch (p.kind) {
+    case K::Multiply:
+    case K::DecimalTimes:
+    case K::ThreeDigitProduct: return f(o[0]) + times + f(o[1]);
+    case K::Divide:
+    case K::LongDivision:
+    case K::DivideByDecimal: return f(o[0]) + divide + f(o[1]);
+    case K::PercentOf: return f(o[0]) + "% of " + f(o[1]);
+    case K::RatioPercent: return f(o[0]) + " is what % of " + f(o[1]) + "?";
+    case K::TripleProduct: return f(o[0]) + times + f(o[1]) + times + f(o[2]);
+    case K::SquareRoot: return "\xE2\x88\x9A" + f(o[0]);
+    case K::Mixed: return f(o[0]) + times + f(o[1]) + divide + f(o[2]);
+    case K::Growth: {
+        const int r = static_cast<int>(o[1]);
+        std::string s = f(o[0]) + times + "1." + (r < 10 ? "0" : "") + std::to_string(r);
+        for (char c : std::to_string(static_cast<int>(o[2])))
+            s += sup[c - '0'];
+        return s;
+    }
+    case K::BigProduct: return f(o[0]) + times + f(o[1]) + " (in millions)";
+    }
+    return "";
+}
+
+double estimationAnswerFor(const qp::EstimationProblem& p)
+{
+    using K = qp::EstimationKind;
+    const std::vector<double>& o = p.operands;
+    switch (p.kind) {
+    case K::Multiply:
+    case K::DecimalTimes:
+    case K::ThreeDigitProduct: return o[0] * o[1];
+    case K::Divide:
+    case K::LongDivision:
+    case K::DivideByDecimal: return o[0] / o[1];
+    case K::PercentOf: return o[0] * o[1] / 100;
+    case K::RatioPercent: return 100 * o[0] / o[1];
+    case K::TripleProduct: return o[0] * o[1] * o[2];
+    case K::SquareRoot: return std::sqrt(o[0]);
+    case K::Mixed: return o[0] * o[1] / o[2];
+    case K::Growth: return o[0] * std::pow(1 + o[1] / 100, o[2]);
+    case K::BigProduct: return o[0] * o[1] / 1e6;
+    }
+    return 0;
+}
+
+void testEstimation()
+{
+    using qp::EstimationGrade;
+    qp::Random rng(5150);
+    for (int k = 0; k < qp::kEstimationKindCount; ++k) {
+        const auto kind = static_cast<qp::EstimationKind>(k);
+        bool finite = true, answers = true, texts = true, awkward = true, roots = true, tiers = true;
+        std::string example;
+        for (int i = 0; i < 500; ++i) {
+            const qp::EstimationProblem p = qp::generateEstimationProblem(rng, kind);
+            finite = finite && std::isfinite(p.answer) && p.answer > 0;
+            const double expected = estimationAnswerFor(p);
+            answers = answers && std::abs(expected - p.answer) <= 1e-9 * std::abs(expected);
+            if (estimationTextFor(p) != p.text) {
+                texts = false;
+                example = p.text + " vs " + estimationTextFor(p);
+            }
+            // Whole-number operands (the Growth rate and years aside) are never multiples of ten.
+            for (std::size_t j = 0; j < p.operands.size(); ++j) {
+                const double v = p.operands[j];
+                if (kind == qp::EstimationKind::Growth && j > 0)
+                    continue;
+                if (v == std::floor(v) && static_cast<long long>(v) % 10 == 0)
+                    awkward = false;
+            }
+            if (kind == qp::EstimationKind::SquareRoot) {
+                const long long n = static_cast<long long>(p.operands[0]);
+                const long long r = static_cast<long long>(std::llround(std::sqrt(static_cast<double>(n))));
+                roots = roots && r * r != n;
+            }
+            tiers = tiers && p.tier == qp::estimationKindTier(kind) && p.kind == kind && !p.tip.empty()
+                    && p.percent == (kind == qp::EstimationKind::RatioPercent);
+        }
+        const std::string name = qp::estimationKindName(kind);
+        check(finite, "estimation " + name + ": answers finite and positive");
+        check(answers, "estimation " + name + ": answer from the operands");
+        check(texts, "estimation " + name + ": text from the operands (" + example + ")");
+        check(awkward, "estimation " + name + ": no round operands");
+        check(roots, "estimation " + name + ": no perfect squares");
+        check(tiers, "estimation " + name + ": tier, kind, tip and percent flag");
+    }
+    check(qp::estimationKindTier(qp::EstimationKind::PercentOf) == 1 && qp::estimationKindTier(qp::EstimationKind::SquareRoot) == 2
+              && qp::estimationKindTier(qp::EstimationKind::Growth) == 3,
+          "estimation tiers");
+
+    check(qp::gradeEstimation(1000, 1049) == EstimationGrade::Right && qp::gradeEstimation(1000, 950) == EstimationGrade::Right,
+          "within 5% is right");
+    check(qp::gradeEstimation(1000, 1051) == EstimationGrade::Close && qp::gradeEstimation(1000, 1149) == EstimationGrade::Close,
+          "within 15% is close");
+    check(qp::gradeEstimation(1000, 1151) == EstimationGrade::Wrong && qp::gradeEstimation(1000, -1000) == EstimationGrade::Wrong,
+          "beyond 15% is wrong");
+    check(qp::estimationPoints(EstimationGrade::Right) == 1 && qp::estimationPoints(EstimationGrade::Close) == 0.5
+              && qp::estimationPoints(EstimationGrade::Wrong) == 0,
+          "estimation points");
+    check(std::abs(qp::estimationError(200, 230) - 0.15) < 1e-12 && qp::estimationError(0, 1) == 1e9, "estimation error");
+    check(qp::formatEstimationNumber(18283) == "18,283" && qp::formatEstimationNumber(0.4375) == "0.438"
+              && qp::formatEstimationNumber(12.5) == "12.5" && qp::formatEstimationNumber(-3) == "\xE2\x88\x92" "3"
+              && qp::formatEstimationNumber(1234567.4) == "1,234,567" && qp::formatEstimationNumber(999) == "999"
+              && qp::formatEstimationNumber(2.5) == "2.5" && qp::formatEstimationNumber(0) == "0",
+          "formatEstimationNumber");
+
+    // A run: six tier-1 problems, eight tier-2, then tiers 2 and 3; no kind twice in a row, no text twice.
+    const auto playRun = [](std::uint64_t seed) {
+        qp::Random r(seed);
+        qp::EstimationRun run;
+        std::vector<qp::EstimationProblem> problems;
+        for (int i = 0; i < 60; ++i)
+            problems.push_back(run.next(r));
+        return problems;
+    };
+    const auto problems = playRun(42);
+    bool schedule = true, alternate = true, fresh = true;
+    int third = 0;
+    std::set<std::string> seen;
+    for (std::size_t i = 0; i < problems.size(); ++i) {
+        const int t = problems[i].tier;
+        schedule = schedule && (i < 6 ? t == 1 : i < 14 ? t == 2 : t >= 2);
+        third += i >= 14 && t == 3 ? 1 : 0;
+        alternate = alternate && (i == 0 || problems[i].kind != problems[i - 1].kind);
+        fresh = fresh && seen.insert(problems[i].text).second;
+    }
+    check(schedule && third > 10 && third < 46, "estimation run tier schedule");
+    check(alternate, "estimation run never repeats a kind back to back");
+    check(fresh, "estimation run never repeats a problem");
+    const auto again = playRun(42);
+    bool same = again.size() == problems.size();
+    for (std::size_t i = 0; same && i < problems.size(); ++i)
+        same = again[i].text == problems[i].text && again[i].answer == problems[i].answer;
+    check(same, "estimation run is deterministic");
+
+    // Into the mistake deck.
+    qp::Random r2(77);
+    const qp::EstimationProblem p = qp::generateEstimationProblem(r2, qp::EstimationKind::Multiply);
+    const qp::DrillItem d = qp::drillFromEstimation(p);
+    check(d.game == "estimates" && d.kind == qp::DrillKind::Estimate && d.value == p.answer
+              && std::abs(d.tight - 0.05 * p.answer) < 1e-9 && std::abs(d.loose - 0.15 * p.answer) < 1e-9
+              && d.prompt.find(p.text) != std::string::npos && !d.explanation.empty(),
+          "drillFromEstimation");
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "%.6f", p.answer);
+    std::snprintf(buf + 32, 32, "%.6f", 1.1 * p.answer);
+    check(qp::gradeTyped(d, buf) == qp::DrillGrade::Correct && qp::gradeTyped(d, buf + 32) == qp::DrillGrade::Close,
+          "estimation drill grades typed answers");
+    qp::EstimationProblem ratio;
+    ratio.kind = qp::EstimationKind::RatioPercent;
+    ratio.text = "37 is what % of 100?";
+    ratio.answer = 37;
+    ratio.percent = true;
+    const qp::DrillItem rd = qp::drillFromEstimation(ratio);
+    check(rd.percent && qp::gradeTyped(rd, "37") == qp::DrillGrade::Correct && qp::gradeTyped(rd, "37%") == qp::DrillGrade::Correct
+              && rd.answer == "37%",
+          "percent estimation drill");
+}
+
 } // namespace
 
 int main()
@@ -2427,6 +2598,7 @@ int main()
     testEightyVariants();
     testSequences();
     testSequenceKinds();
+    testEstimation();
     testProbability();
     testProbabilityKinds();
     testMarket();
