@@ -1392,6 +1392,18 @@ void testWorkout()
     for (int day = 20798; day < 20798 + 120; ++day)
         allValid = allValid && valid(qp::generateWorkout(day));
     check(allValid, "120 days of valid workouts");
+    bool distinctSections = true;
+    for (int day = 20798; day < 20798 + 120; ++day) {
+        std::set<std::string> rules, prompts;
+        for (const qp::DrillItem& d : qp::generateWorkout(day)) {
+            if (d.game == "sequences")
+                distinctSections = distinctSections && rules.insert(d.explanation).second;
+            if (d.game == "probability")
+                distinctSections = distinctSections && prompts.insert(d.prompt).second;
+        }
+        distinctSections = distinctSections && rules.size() == 4 && prompts.size() == 3;
+    }
+    check(distinctSections, "a workout's four sequences have different rules and its probability questions differ");
     qp::Random rng(31);
     bool practice = true;
     for (int i = 0; i < 20; ++i)

@@ -85,10 +85,11 @@ Page {
                 format: v => v.toFixed(0) + " / " + game.maxScore
                 description: page.probability
                       ? "12 probability and expected-value questions in 8 minutes. Half are Exact: the answer "
-                        + "is clean, so give it to one decimal place. Half are Estimates: get close, no need to "
-                        + "be precise. Full marks score 2, nearly right scores 1."
+                        + "is clean, so give it to one decimal place. Half are Estimates: a sensible "
+                        + "estimate is enough, within 20% (at least 5 points) for full marks. Full marks score 2, "
+                        + "nearly right scores 1."
                       : "20 number sequences in 10 minutes. Find the next term. Rules range from second "
-                        + "differences to interleaved sequences, recurrences and alternating operations."
+                        + "differences to interleaved sequences, recurrences, alternating operations, geometric, primes, digit sums and Collatz."
             }
 
             SectionCard {
@@ -97,9 +98,10 @@ Page {
                     Layout.fillWidth: true
                     text: page.probability
                           ? "Exact: dice totals, coin-pattern waiting times, reroll games, Kelly betting, fair "
-                            + "gambler's ruin, Bayes with counts, two-card draws, variance of dice sums.\n"
-                            + "Estimate: at least one six, birthdays, 100 coin flips, coupon collector, Bayes with "
-                            + "rates, aces in a hand, biased gambler's ruin, expected maximum.\n"
+                            + "gambler's ruin, Bayes with counts, card and urn draws, three dice, biased coins, "
+                            + "expected maxima and products.\n"
+                            + "Estimate: at least one six, birthdays, coin flips and runs, coupon collector, Bayes "
+                            + "with rates, aces in a hand, gambler's ruin, the normal curve, matching hats and more.\n"
                             + "Each question says which kind it is. Percentage answers are typed as a number "
                             + "(37.5 for 37.5%)."
                           : "Look at the differences first, then the differences of those. If they jump about, "

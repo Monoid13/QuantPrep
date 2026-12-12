@@ -38,29 +38,35 @@ cards.
 
 **Zetamac Arithmetic.** The classic 120-second speed drill. Addition, subtraction, multiplication and division
 with configurable operand ranges and duration. There is no submit button: the next problem appears as soon as you
-type the right answer. Results show your average time per operation and your slowest problems.
+type the right answer. Results show your average time per operation and your slowest problems. (Its questions are
+the classic Zetamac ones, unchanged.)
 
 **80 in 8.** A mental-maths paper in the style of trading-firm numerical tests: 80 multiple-choice questions in
 8 minutes, no calculator, no going back. Every attempt is a new random paper with ten questions from each topic:
 multiplication, decimal products, division, adding and subtracting decimals, percentages, fractions, multi-step
-sums and squares. Each question offers five answers whose wrong ones are near misses (one off in the last digit, a
+sums and squares, drawn from 51 question templates (cubes and square roots, near-100 products, percentage
+changes, fractions as decimals and more) that take turns so no paper repeats itself. Each question offers five answers whose wrong ones are near misses (one off in the last digit, a
 slipped decimal point, swapped digits, the wrong sign), so it pays to work it out. With negative marking on (the
 default) a wrong answer costs a point, so skip what you can't do quickly. Results break the paper down by topic and
 list every wrong or skipped question with its answer.
 
 **Number Sequences.** 20 next-term puzzles in 10 minutes, randomly generated: second differences, interleaved
 sequences, Fibonacci-style recurrences, alternating operations, shifted squares and cubes, differences that are
-primes or double each time. Results show each rule.
+primes or double each time, geometric and halving sequences, primes, digit sums, Collatz and more: 25 rules, each at
+most once a paper. Results show each rule.
 
-**Probability & EV.** 12 questions in 8 minutes with fresh numbers each time, half of each kind. Exact
+**Probability & EV.** 12 questions in 8 minutes with fresh numbers each time, half of each kind, from 40 kinds of
+question (20 exact, 20 estimates), none twice in a set. Exact
 questions have clean answers to give to one decimal place: dice totals, coin-pattern waiting times, reroll games,
 Kelly betting, fair gambler's ruin, Bayes with counts, two-card draws and the variance of dice sums. Estimate
 questions have messy answers where close is enough: at least one six, birthdays, 100 coin flips, coupon collector,
-Bayes with rates, aces in a hand, biased gambler's ruin and the expected maximum. Full marks score 2 and nearly
-right scores 1; every answer comes with the working.
+Bayes with rates, aces in a hand, biased gambler's ruin, the expected maximum, runs of heads, matching hats and
+more. A sensible estimate gets full marks: within 20% of the answer (at least 5 percentage points) or 10% of a
+value scores 2, within 40% (10 points) or 25% scores 1. Every answer comes with the working.
 
-**Market Making.** The trading-interview game. Quote a bid and an ask on a hidden total (the sum of some dice, or
-of cards dealt from a deck), within a maximum width. Each round a sharp trader who knows the next item picks off
+**Market Making.** The trading-interview game. Quote a bid and an ask on a hidden total (the sum of some dice,
+cards, coins worth 10 a head, red-minus-black cards or numbered balls from an urn: seven kinds of game), within a
+maximum width. Each round a sharp trader who knows the next item picks off
 bad quotes, customers trade on your spread, and one more item is revealed. Your position settles at the true total.
 Results show every quote against the fair value at the time.
 
@@ -75,14 +81,15 @@ a market 2 wide that misses by 10% still scores 81. This interval score rewards 
 percentiles. A custom keypad takes numbers in full or with
 the suffixes k, M, B and T (thousand, million, billion, trillion). After each quote the truth is revealed with a
 shortcut or anchor, and the results show how many truths landed inside your markets and how wide they were. An
-optional 60-second clock per question keeps it brisk.
+optional 60-second clock per question keeps it brisk. The computed questions come from 33 kinds (seconds in years,
+heartbeats, letter arrangements, grid paths, handshakes, poker-hand odds, birthday thresholds and more).
 
 **Order Book.** 20 multiple-choice questions in 10 minutes on reading a depth ladder the way a trader does: up to
 four levels of bids and asks with their sizes, plus the orders that arrive or the recent trade tape. They get harder
 in three steps: the best bid and ask, spread and mid, and the book after one order; sweep prices, microprice and
 top-of-book imbalance, and your place in the queue under price-time priority; then sequences of orders (some
 marketable limits that trade before they rest), slippage against the mid or the arrival price, and reading the tape
-(VWAP, net aggressive volume). Every book is generated in whole cents, so each answer is exact, and the wrong
+(VWAP, net aggressive volume, upticks), 44 templates in all, none twice in a paper. Every book is generated in whole cents, so each answer is exact, and the wrong
 answers come from common mistakes such as averaging prices without their sizes or flipping the microprice weights.
 After a wrong answer the right one shows in green for a moment, and the results go through every mistake with the
 book and the working.
@@ -95,7 +102,8 @@ shows the basket price.
 **Options Basics.** 20 multiple-choice options questions in 10 minutes, the kind asked in trading interviews.
 They get harder in three steps: payoffs and intrinsic value; put-call parity, spreads, straddles and strangles; then
 the straddle rule of thumb (0.8 × σ × S × √T), delta hedging and the signs of the Greeks, plus spotting prices that
-allow an arbitrage. The wrong answers come from common mistakes, such as forgetting the premium or flipping a sign.
+allow an arbitrage: 69 templates (covered calls, credit spreads, butterflies, the rule of 16, gamma and theta and
+more), none twice in a paper. The wrong answers come from common mistakes, such as forgetting the premium or flipping a sign.
 After a wrong answer the right one shows in green for a moment, and the results go through every mistake with the
 working.
 
@@ -120,8 +128,8 @@ per pump between 10% and 50% for each colour separately, so any colour can be th
   balloon by balloon, with the rule behind it (keep pumping while the pumps in the balloon are fewer than (1 − p) / p).
 
 **Edge & Sizing.** A bankroll of $1,000 and 20 gambles. Each offer is an event and a payout, such as "roll two
-dice, you win on 9 or more, pays 3 to 1": work out the chance (stated at first, then counted from dice, cards and
-urns), decide whether the bet has an edge, and choose a stake of up to half the bankroll, or pass. About a third of
+dice, you win on 9 or more, pays 3 to 1": work out the chance (stated at first in eight different settings, then counted from dice, cards, coins and
+urns, 22 kinds of event), decide whether the bet has an edge, and choose a stake of up to half the bankroll, or pass. About a third of
 the offers are bad bets. The score is Kelly efficiency: the expected growth your stakes give the bankroll against
 that of the Kelly stake (f* = edge / odds), so 100% is perfect sizing, passing everything scores 0 and reckless
 over-betting goes negative. Results compare your bankroll with Kelly's on the same outcomes and review every offer
