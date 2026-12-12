@@ -1,6 +1,8 @@
 #include "quantcore/answer_check.hpp"
 #include "quantcore/balloon.hpp"
 #include "quantcore/betting.hpp"
+#include "quantcore/calendar.hpp"
+#include "quantcore/drill.hpp"
 #include "quantcore/eighty.hpp"
 #include "quantcore/fermi.hpp"
 #include "quantcore/etfsim.hpp"
@@ -12,13 +14,18 @@
 #include "quantcore/sequences.hpp"
 #include "quantcore/arithmetic.hpp"
 #include "quantcore/highlights.hpp"
+#include "quantcore/leitner.hpp"
 #include "quantcore/rational.hpp"
+#include "quantcore/workout.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -988,6 +995,370 @@ void testFermi()
     }
 }
 
+void testRandom()
+{
+    {
+        qp::Random r(5489);
+        std::uint64_t v = 0;
+        for (int i = 0; i < 10000; ++i)
+            v = r.next();
+        check(v == 9981545732273789042ULL, "mt19937_64 10,000th output");
+    }
+    qp::Random r(1);
+    check(r.uniformInt(3, 3) == 3, "single-value range");
+    bool swappedOk = true;
+    for (int i = 0; i < 1000; ++i) {
+        const int v = r.uniformInt(9, 4);
+        swappedOk = swappedOk && v >= 4 && v <= 9;
+    }
+    check(swappedOk, "swapped bounds are allowed");
+    int buckets[6] = {0, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 60000; ++i) {
+        const int v = r.uniformInt(0, 5);
+        if (v >= 0 && v <= 5)
+            ++buckets[v];
+    }
+    bool even = true;
+    for (int b : buckets)
+        even = even && b >= 9000 && b <= 11000;
+    check(even, "uniformInt is roughly uniform");
+    bool fullRange = true;
+    for (int i = 0; i < 1000; ++i) {
+        r.uniformInt(INT_MIN, INT_MAX);
+        r.uniformLong(LLONG_MIN, LLONG_MAX);
+        const long long n = r.uniformLong(LLONG_MIN, LLONG_MIN + 2);
+        fullRange = fullRange && n >= LLONG_MIN && n <= LLONG_MIN + 2;
+        const int m = r.uniformInt(INT_MAX - 1, INT_MAX);
+        fullRange = fullRange && m >= INT_MAX - 1;
+    }
+    check(fullRange, "extreme ranges");
+    bool unitOk = true;
+    double sum = 0.0;
+    for (int i = 0; i < 10000; ++i) {
+        const double u = r.uniformReal();
+        unitOk = unitOk && u >= 0.0 && u < 1.0;
+        sum += u;
+    }
+    check(unitOk && std::abs(sum / 10000 - 0.5) < 0.02, "uniformReal in [0, 1)");
+    double nsum = 0.0, nsq = 0.0;
+    for (int i = 0; i < 20000; ++i) {
+        const double z = r.normal(2.0, 3.0);
+        nsum += z;
+        nsq += z * z;
+    }
+    const double mean = nsum / 20000, var = nsq / 20000 - mean * mean;
+    check(std::abs(mean - 2.0) < 0.1 && std::abs(std::sqrt(var) - 3.0) < 0.1, "normal mean and spread");
+    check(r.normal(4.0, 0.0) == 4.0, "zero spread gives the mean");
+    std::vector<int> items(50);
+    for (int i = 0; i < 50; ++i)
+        items[static_cast<std::size_t>(i)] = i;
+    r.shuffle(items.begin(), items.end());
+    std::vector<int> sorted = items;
+    std::sort(sorted.begin(), sorted.end());
+    bool perm = true;
+    for (int i = 0; i < 50; ++i)
+        perm = perm && sorted[static_cast<std::size_t>(i)] == i;
+    check(perm, "shuffle is a permutation");
+
+    qp::Random a(77), b(77);
+    bool same = true;
+    for (int i = 0; i < 200; ++i) {
+        same = same && a.next() == b.next() && a.uniformInt(-5, 100) == b.uniformInt(-5, 100)
+               && a.uniformLong(0, 1000000000000LL) == b.uniformLong(0, 1000000000000LL)
+               && a.uniformReal(-2, 2) == b.uniformReal(-2, 2) && a.normal(0, 1) == b.normal(0, 1)
+               && a.chance(0.3) == b.chance(0.3) && a.pick(items) == b.pick(items);
+        std::vector<int> x = items, y = items;
+        a.shuffle(x.begin(), x.end());
+        b.shuffle(y.begin(), y.end());
+        same = same && x == y;
+    }
+    check(same, "same seed, same draws");
+}
+
+void testCalendar()
+{
+    check(qp::dayNumber(1970, 1, 1) == 0, "epoch is day 0");
+    check(qp::dayNumber(1969, 12, 31) == -1, "the day before is -1");
+    check(qp::dayNumber(2000, 3, 1) == 11017, "2000-03-01");
+    check(qp::dayNumber(2024, 2, 29) == 19782, "2024-02-29");
+    check(qp::dayNumber(2026, 12, 11) == 20798, "2026-12-11");
+    check(qp::dayNumber(2027, 1, 1) == 20819, "2027-01-01");
+    bool roundTrip = true;
+    for (int d = -1000; d <= 40000; ++d) {
+        const auto parsed = qp::parseIsoDate(qp::isoDate(d));
+        roundTrip = roundTrip && parsed && *parsed == d;
+    }
+    check(roundTrip, "isoDate and parseIsoDate round trip");
+    check(qp::isoDate(20798) == "2026-12-11", "isoDate format");
+    for (const char* bad : {"2026-02-30", "2023-02-29", "2026-13-01", "2026-1-01", "", "2026-12-11T10:00", "abcd-ef-gh",
+                            "2026-00-10", "2026-12-00", "2026/12/11"})
+        check(!qp::parseIsoDate(bad).has_value(), std::string("reject date ") + bad);
+    check(qp::parseIsoDate("2024-02-29") == 19782, "leap day parses");
+    check(qp::parseIsoDate("2000-02-29").has_value() && !qp::parseIsoDate("1900-02-29").has_value(), "century leap years");
+    check(qp::weekday(20798) == 5, "2026-12-11 is a Friday");
+    check(qp::weekday(-1) == 3, "1969-12-31 was a Wednesday");
+    check(qp::weekday(0) == 4, "1970-01-01 was a Thursday");
+}
+
+void testStreak()
+{
+    const int t = 20798;
+    auto s = qp::computeStreak({}, t);
+    check(s.current == 0 && s.best == 0 && s.days == 0 && !s.doneToday, "no days, no streak");
+    s = qp::computeStreak({t}, t);
+    check(s.current == 1 && s.best == 1 && s.days == 1 && s.doneToday, "today only");
+    s = qp::computeStreak({t - 1, t - 2}, t);
+    check(s.current == 2 && !s.doneToday, "a streak lasts until the end of today");
+    s = qp::computeStreak({t - 2}, t);
+    check(s.current == 0 && s.best == 1, "a missed day breaks the streak");
+    s = qp::computeStreak({t, t, t - 1}, t);
+    check(s.current == 2 && s.days == 2, "repeats count once");
+    s = qp::computeStreak({t + 3}, t);
+    check(s.current == 0 && s.days == 0 && s.best == 0, "future days are ignored");
+    s = qp::computeStreak({t - 10, t - 9, t - 8, t - 7, t - 6, t - 1, t}, t);
+    check(s.current == 2 && s.best == 5 && s.days == 7 && s.doneToday, "best run kept");
+}
+
+void testLeitner()
+{
+    const int t = 20798;
+    check(qp::leitnerInterval(1) == 1 && qp::leitnerInterval(2) == 3 && qp::leitnerInterval(3) == 7
+              && qp::leitnerInterval(4) == 0 && qp::leitnerInterval(0) == 0,
+          "intervals 1, 3, 7");
+    qp::LeitnerState s = qp::leitnerNew(t);
+    check(s.box == 1 && s.due == t + 1 && s.created == t && s.lastSeen == t, "a new card is due tomorrow");
+    check(!qp::leitnerDue(s, t) && qp::leitnerDue(s, t + 1) && qp::leitnerDue(s, t + 5), "due from its day on");
+    qp::leitnerReview(s, qp::ReviewOutcome::Correct, t + 1);
+    check(s.box == 2 && s.due == t + 4 && s.reviews == 1 && s.lastSeen == t + 1, "right: box 2, back in 3 days");
+    qp::leitnerReview(s, qp::ReviewOutcome::Correct, t + 4);
+    check(s.box == 3 && s.due == t + 11, "right again: box 3, back in 7 days");
+    qp::LeitnerState wrong = s;
+    qp::leitnerReview(s, qp::ReviewOutcome::Correct, t + 11);
+    check(s.box == qp::kLeitnerRetired && !qp::leitnerDue(s, t + 1000), "right from box 3: retired");
+    qp::leitnerReview(wrong, qp::ReviewOutcome::Wrong, t + 11);
+    check(wrong.box == 1 && wrong.due == t + 12 && wrong.lapses == 1, "wrong: back to box 1");
+    qp::LeitnerState close = qp::leitnerNew(t);
+    qp::leitnerReview(close, qp::ReviewOutcome::Correct, t + 1);
+    qp::leitnerReview(close, qp::ReviewOutcome::Close, t + 4);
+    check(close.box == 2 && close.due == t + 7 && close.lapses == 0, "close keeps the box");
+    qp::leitnerRelapse(s, t + 20);
+    check(s.box == 1 && s.due == t + 21 && s.lapses == 1, "a retired card missed again comes back");
+    qp::LeitnerState fresh = qp::leitnerNew(t);
+    qp::leitnerRelapse(fresh, t);
+    check(fresh.lapses == 0 && fresh.box == 1, "relapse from box 1 is no lapse");
+
+    std::vector<qp::LeitnerState> cards(6);
+    cards[0] = {1, t, t - 5, t - 5, 0, 0};
+    cards[1] = {2, t - 2, t - 9, t - 3, 0, 1};
+    cards[2] = {1, t - 2, t - 4, t - 3, 0, 1};
+    cards[3] = {3, t + 1, t - 20, t - 6, 0, 2};
+    cards[4] = {4, 0, t - 30, t - 10, 0, 3};
+    cards[5] = {1, t - 2, t - 4, t - 3, 0, 1};
+    const auto queue = qp::leitnerQueue(cards, t, 10);
+    check(queue == std::vector<std::size_t>({2, 5, 1, 0}), "queue: most overdue, then lower box, older, index");
+    check(qp::leitnerQueue(cards, t, 2) == std::vector<std::size_t>({2, 5}), "queue limit");
+    check(qp::leitnerEvict(cards, 6).empty(), "nothing to evict under the cap");
+    cards.push_back({4, 0, t - 1, t - 12, 0, 3});
+    const auto evict = qp::leitnerEvict(cards, 4);
+    check(evict == std::vector<std::size_t>({6, 4, 3}), "evict retired (least recently seen) then oldest");
+}
+
+bool validChoice(const qp::DrillItem& d)
+{
+    if (d.choices.size() != 5 || d.correct < 0 || d.correct >= 5 || d.prompt.empty())
+        return false;
+    std::set<std::string> distinct(d.choices.begin(), d.choices.end());
+    return distinct.size() == 5 && d.choices[static_cast<std::size_t>(d.correct)] == d.answer;
+}
+
+void testDrill()
+{
+    qp::DrillItem c;
+    c.kind = qp::DrillKind::Choice;
+    c.choices = {"a", "b", "c", "d", "e"};
+    c.correct = 2;
+    check(qp::gradeChoice(c, 2) == qp::DrillGrade::Correct && qp::gradeChoice(c, 1) == qp::DrillGrade::Wrong
+              && qp::gradeChoice(c, 5) == qp::DrillGrade::Wrong && qp::gradeChoice(c, -1) == qp::DrillGrade::Wrong,
+          "gradeChoice");
+    check(qp::gradeTyped(c, "2") == qp::DrillGrade::Wrong, "typing is wrong for a choice question");
+
+    qp::DrillItem n;
+    n.kind = qp::DrillKind::Integer;
+    n.value = -7;
+    check(qp::gradeTyped(n, "\xE2\x88\x92" "7") == qp::DrillGrade::Correct && qp::gradeTyped(n, "-7") == qp::DrillGrade::Correct,
+          "both minus signs");
+    check(qp::gradeTyped(n, "7") == qp::DrillGrade::Wrong && qp::gradeTyped(n, "-7.5") == qp::DrillGrade::Wrong, "integers exact");
+    n.value = 7;
+    check(qp::gradeTyped(n, "7.0") == qp::DrillGrade::Correct, "7.0 is 7");
+    check(qp::gradeTyped(n, "") == qp::DrillGrade::Wrong && qp::gradeTyped(n, "abc") == qp::DrillGrade::Wrong, "empty and garbage");
+
+    qp::DrillItem e;
+    e.kind = qp::DrillKind::Estimate;
+    e.value = 40;
+    e.tight = 2;
+    e.loose = 5;
+    e.percent = true;
+    check(qp::gradeTyped(e, "41.5") == qp::DrillGrade::Correct && qp::gradeTyped(e, "38") == qp::DrillGrade::Correct, "within tight");
+    check(qp::gradeTyped(e, "44") == qp::DrillGrade::Close && qp::gradeTyped(e, "35") == qp::DrillGrade::Close, "within loose");
+    check(qp::gradeTyped(e, "46") == qp::DrillGrade::Wrong && qp::gradeTyped(e, "") == qp::DrillGrade::Wrong, "beyond loose");
+    check(qp::drillPoints(qp::DrillGrade::Correct) == 1.0 && qp::drillPoints(qp::DrillGrade::Close) == 0.5
+              && qp::drillPoints(qp::DrillGrade::Wrong) == 0.0 && qp::drillPoints(qp::DrillGrade::Skipped) == 0.0,
+          "points");
+    check(qp::formatDrillNumber(-0.5) == "\xE2\x88\x92" "0.5", "negative numbers");
+    check(qp::formatDrillNumber(12.345) == "12.35" && qp::formatDrillNumber(150) == "150" && qp::formatDrillNumber(0.125) == "0.125"
+              && qp::formatDrillNumber(123.45) == "123.5" && qp::formatDrillNumber(-0.0001) == "0",
+          "decimals by size");
+
+    qp::Random rng(2026);
+    bool ok = true;
+    qp::ArithmeticGenerator gen;
+    for (int i = 0; i < 300; ++i) {
+        const auto d = qp::drillFromArithmetic(gen.next(rng));
+        ok = ok && d.kind == qp::DrillKind::Integer && !d.prompt.empty() && d.game == "zetamac"
+             && qp::gradeTyped(d, d.answer) == qp::DrillGrade::Correct;
+    }
+    check(ok, "arithmetic drills");
+    ok = true;
+    for (int i = 0; i < 300; ++i) {
+        const auto d = qp::drillFromEighty(qp::generateEightyQuestion(rng, static_cast<qp::EightyCategory>(i % qp::kEightyCategoryCount)));
+        ok = ok && validChoice(d) && d.game == "eighty" && !d.topic.empty();
+    }
+    check(ok, "80 in 8 drills");
+    ok = true;
+    for (int i = 0; i < 300; ++i) {
+        const auto d = qp::drillFromSequence(qp::generateSequence(rng));
+        ok = ok && d.kind == qp::DrillKind::Integer && d.prompt.size() > 3 && d.prompt.substr(d.prompt.size() - 1) == "?"
+             && qp::gradeTyped(d, d.answer) == qp::DrillGrade::Correct && !d.explanation.empty();
+    }
+    check(ok, "sequence drills");
+    ok = true;
+    for (int i = 0; i < 300; ++i) {
+        const auto q = qp::generateProbabilityQuestion(rng, i);
+        const auto d = qp::drillFromProbability(q);
+        std::string typed = d.answer;
+        if (d.percent)
+            typed.pop_back();
+        ok = ok && d.kind == qp::DrillKind::Estimate && !d.prompt.empty() && d.loose >= d.tight && d.tight >= 0
+             && d.percent == (d.answer.back() == '%') && qp::gradeTyped(d, typed) == qp::DrillGrade::Correct;
+    }
+    check(ok, "probability drills");
+    ok = true;
+    for (int i = 0; i < 300; ++i) {
+        const auto d = qp::drillFromOptions(qp::generateOptionsQuestion(rng, static_cast<qp::OptionsCategory>(i % qp::kOptionsCategoryCount)));
+        ok = ok && validChoice(d) && !d.explanation.empty();
+    }
+    check(ok, "options drills");
+    ok = true;
+    for (int i = 0; i < 300; ++i) {
+        const auto d = qp::drillFromBook(qp::generateBookQuestion(rng, static_cast<qp::BookCategory>(i % qp::kBookCategoryCount)));
+        ok = ok && validChoice(d) && d.hasBook && d.book.valid();
+    }
+    check(ok, "order book drills");
+    ok = true;
+    for (int i = 0; i < 300; ++i) {
+        const qp::FermiQuestion q = i % 2 == 0 ? qp::fermiFacts()[static_cast<std::size_t>(i / 2) % qp::fermiFacts().size()]
+                                               : qp::generateFermiComputed(rng, 1 + i % 3);
+        const auto d = qp::drillFromFermi(rng, q);
+        ok = ok && validChoice(d) && d.explanation.find("Truth: ") != std::string::npos;
+    }
+    check(ok, "Fermi drills");
+
+    qp::Random br(9);
+    qp::BookQuestion b1 = qp::generateBookQuestion(br, qp::BookCategory::SpreadMid);
+    qp::BookQuestion b2 = b1;
+    b2.book.bids[0].size += 100;
+    const auto k1 = qp::drillKey(qp::drillFromBook(b1));
+    check(k1 == qp::drillKey(qp::drillFromBook(b1)) && k1.size() == 16, "drillKey is stable");
+    check(k1 != qp::drillKey(qp::drillFromBook(b2)), "same text, different book, different key");
+    qp::DrillItem k;
+    k.game = "eighty";
+    k.prompt = "12 \xC3\x97 7";
+    check(qp::drillKey(k) == qp::drillKey(k) && qp::drillKey(k) != qp::drillKey(n), "keys differ by question");
+}
+
+void testWorkout()
+{
+    const auto a = qp::generateWorkout(20798);
+    const auto b = qp::generateWorkout(20798);
+    bool same = a.size() == b.size();
+    for (std::size_t i = 0; same && i < a.size(); ++i)
+        same = a[i].prompt == b[i].prompt && a[i].choices == b[i].choices && a[i].answer == b[i].answer
+               && a[i].correct == b[i].correct;
+    check(same, "a date gives the same workout");
+    const auto c = qp::generateWorkout(20799);
+    bool differs = false;
+    for (std::size_t i = 0; i < a.size() && i < c.size(); ++i)
+        differs = differs || a[i].prompt != c[i].prompt;
+    check(differs, "the next day differs");
+    check(qp::workoutLength() == 30 && a.size() == 30, "30 questions");
+
+    const std::vector<int> counts = {10, 4, 4, 3, 3, 3, 3};
+    const auto& sections = qp::workoutSections();
+    check(sections.size() == counts.size(), "seven sections");
+    std::size_t at = 0;
+    bool layout = true;
+    for (std::size_t s = 0; s < sections.size(); ++s) {
+        layout = layout && sections[s].count == counts[s];
+        for (int i = 0; i < counts[s] && at < a.size(); ++i, ++at)
+            layout = layout && a[at].section == sections[s].name && a[at].game == sections[s].game;
+    }
+    check(layout, "sections in order, with their counts");
+
+    auto tierOf = [](const qp::DrillItem& d) {
+        for (int c2 = 0; c2 < qp::kOptionsCategoryCount && d.game == "options"; ++c2)
+            if (d.topic == qp::optionsCategoryName(static_cast<qp::OptionsCategory>(c2)))
+                return qp::optionsCategoryTier(static_cast<qp::OptionsCategory>(c2));
+        for (int c2 = 0; c2 < qp::kBookCategoryCount && d.game == "orderbook"; ++c2)
+            if (d.topic == qp::bookCategoryName(static_cast<qp::BookCategory>(c2)))
+                return qp::bookCategoryTier(static_cast<qp::BookCategory>(c2));
+        return 0;
+    };
+    auto valid = [&](const std::vector<qp::DrillItem>& w) {
+        if (w.size() != 30)
+            return false;
+        std::vector<int> optionTiers, bookTiers;
+        for (const qp::DrillItem& d : w) {
+            if (d.prompt.empty())
+                return false;
+            switch (d.kind) {
+            case qp::DrillKind::Choice:
+                if (!validChoice(d))
+                    return false;
+                break;
+            case qp::DrillKind::Integer:
+                if (d.value != std::floor(d.value) || qp::gradeTyped(d, d.answer) != qp::DrillGrade::Correct)
+                    return false;
+                break;
+            case qp::DrillKind::Estimate:
+                if (!(d.loose >= d.tight && d.tight >= 0))
+                    return false;
+                break;
+            }
+            if (d.game == "options")
+                optionTiers.push_back(tierOf(d));
+            if (d.game == "orderbook")
+                bookTiers.push_back(tierOf(d));
+            if (d.game == "fermi" && std::find(d.choices.begin(), d.choices.end(), d.answer) == d.choices.end())
+                return false;
+        }
+        return optionTiers == std::vector<int>({1, 2, 3}) && bookTiers == std::vector<int>({1, 2, 3});
+    };
+    bool allValid = true;
+    for (int day = 20798; day < 20798 + 120; ++day)
+        allValid = allValid && valid(qp::generateWorkout(day));
+    check(allValid, "120 days of valid workouts");
+    qp::Random rng(31);
+    bool practice = true;
+    for (int i = 0; i < 20; ++i)
+        practice = practice && valid(qp::generateWorkout(rng));
+    check(practice, "practice workouts are valid");
+    std::set<std::uint64_t> seeds;
+    for (int s = 0; s < 7; ++s)
+        seeds.insert(qp::workoutSeed(20798, s));
+    check(seeds.size() == 7, "a seed per section");
+    check(qp::workoutSeed(20798, 0) != qp::workoutSeed(20799, 0), "seeds change with the date");
+}
+
 } // namespace
 
 int main()
@@ -1007,6 +1378,12 @@ int main()
     testMultitask();
     testOrderBook();
     testFermi();
+    testRandom();
+    testCalendar();
+    testStreak();
+    testLeitner();
+    testDrill();
+    testWorkout();
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }
