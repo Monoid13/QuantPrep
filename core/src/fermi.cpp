@@ -1,5 +1,7 @@
 #include "quantcore/fermi.hpp"
 
+#include "quantcore/probability.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -124,7 +126,37 @@ FermiQuestion make(std::string category, std::string prompt, std::string unit, d
     return q;
 }
 
-constexpr int kKinds[3] = {5, 6, 7}; // computed kinds per tier
+constexpr int kKinds[3] = {10, 11, 12}; // computed kinds per tier
+
+// "1.2M" style rounding to two significant figures, for a rough first estimate.
+double twoFigures(double v)
+{
+    if (v <= 0)
+        return v;
+    double scale = 1;
+    while (v / scale >= 100)
+        scale *= 10;
+    return std::round(v / scale) * scale;
+}
+
+// Letters of a word and how often each appears, for the multinomial.
+double arrangements(const std::string& word, std::string* counts)
+{
+    int n[26] = {};
+    for (char c : word)
+        if (c >= 'A' && c <= 'Z')
+            ++n[c - 'A'];
+    double t = fermiFactorial(static_cast<int>(word.size()));
+    std::string text;
+    for (int i = 0; i < 26; ++i) {
+        t /= fermiFactorial(n[i]);
+        if (n[i] > 1)
+            text += (text.empty() ? "" : ", ") + std::string(1, static_cast<char>('A' + i)) + " " + kTimes + std::to_string(n[i]);
+    }
+    if (counts)
+        *counts = text;
+    return t;
+}
 
 FermiQuestion computed(Random& rng, int tier, int kind)
 {
@@ -167,7 +199,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                             + std::to_string(c) + " = " + full(t) + ".",
                         1);
         }
-        default: {
+        case 4: {
             const int n = rng.uniformInt(16, 40);
             const int q = n / 10, r = n % 10;
             const double t = std::ldexp(1.0, n);
@@ -177,6 +209,51 @@ FermiQuestion computed(Random& rng, int tier, int kind)
             return make("Powers & roots", "2" + superscript(n), "", t,
                         "2\xC2\xB9\xE2\x81\xB0 = 1,024 " + kAbout + " 1,000, so 2" + superscript(n) + " = " + split + ". Exactly "
                             + full(t) + " (each 1,024 adds 2.4%).",
+                        1);
+        }
+        case 5: {
+            const int n = rng.uniformInt(2, 40);
+            const double t = 31536000.0 * n;
+            return make("Time", "Seconds in " + std::to_string(n) + " years of 365 days", "seconds", t,
+                        "A year of 365 days has 31,536,000 seconds (about Ï " + kTimes + " 10â·), so " + std::to_string(n) + " "
+                            + kTimes + " 31,536,000 = " + full(t) + ".",
+                        1);
+        }
+        case 6: {
+            const int days = rng.uniformInt(2, 30);
+            const int rate = rng.uniformInt(60, 80);
+            const double t = rate * 1440.0 * days;
+            return make("Time", "Heartbeats in " + std::to_string(days) + " days at " + std::to_string(rate) + " beats a minute", "beats", t,
+                        "A day has 1,440 minutes: " + std::to_string(rate) + " " + kTimes + " 1,440 " + kTimes + " " + std::to_string(days) + " = "
+                            + full(t) + ".",
+                        1);
+        }
+        case 7: {
+            int a = rng.uniformInt(101, 999);
+            while (a % 10 == 0)
+                a = rng.uniformInt(101, 999);
+            int b = rng.uniformInt(101, 999);
+            while (b % 10 == 0)
+                b = rng.uniformInt(101, 999);
+            const double t = static_cast<double>(a) * b;
+            const double ra = twoFigures(a), rb = twoFigures(b);
+            return make("Products", std::to_string(a) + " " + kTimes + " " + std::to_string(b), "", t,
+                        "To two figures: " + full(ra) + " " + kTimes + " " + full(rb) + " = " + full(ra * rb) + ". Exactly " + full(t) + ".", 1);
+        }
+        case 8: {
+            const int n = rng.uniformInt(13, 97);
+            const double t = 1e6 / n;
+            return make("Products", "1,000,000 " + kDivide + " " + std::to_string(n), "", t,
+                        "1,000,000 " + kDivide + " " + std::to_string(n) + ": 1,000,000 " + kDivide + " " + full(twoFigures(n)) + " " + kAbout + " "
+                            + full(std::round(1e6 / twoFigures(n))) + ". Exactly " + full(t) + ".",
+                        1);
+        }
+        default: {
+            const int km = rng.uniformInt(2, 42);
+            const double t = km * 1000.0 / 0.75;
+            return make("Time", "Steps to walk " + std::to_string(km) + " km at 0.75 m a step", "steps", t,
+                        "1,000 " + kDivide + " 0.75 " + kAbout + " 1,333 steps a kilometre, so " + std::to_string(km) + " " + kTimes + " 1,333 "
+                            + kAbout + " " + full(t) + ".",
                         1);
         }
         }
@@ -215,7 +292,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                         2);
         }
         case 2: {
-            const int n = rng.uniformInt(10, 30);
+            const int n = rng.uniformInt(10, 29); // 3^29 is just under 10^14
             const double t = std::pow(3.0, n);
             return make("Powers & roots", "3" + superscript(n), "", t,
                         "log\xE2\x82\x81\xE2\x82\x80 3 " + kAbout + " 0.477, so 3" + superscript(n) + " " + kAbout + " 10 to the "
@@ -224,7 +301,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                         2);
         }
         case 3: {
-            const int n = rng.uniformInt(5, 17);
+            const int n = rng.uniformInt(5, 16); // 7^16 is just under 10^14
             const double t = std::pow(7.0, n);
             return make("Powers & roots", "7" + superscript(n), "", t,
                         "7\xC2\xB2 = 49 " + kAbout + " 50, or log\xE2\x82\x81\xE2\x82\x80 7 " + kAbout + " 0.845, so 7" + superscript(n)
@@ -242,7 +319,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                             + full(t) + ".",
                         2);
         }
-        default: {
+        case 5: {
             const int digits = rng.uniformInt(7, 12);
             const long long lo = static_cast<long long>(std::pow(10.0, digits - 1));
             const long long n = rng.uniformLong(lo, lo * 10 - 1);
@@ -252,6 +329,54 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                             + std::to_string((digits + 2) / 3) + " digits before the point. " + kCube + commas(n) + " " + kAbout + " "
                             + full(t) + ".",
                         2);
+        }
+        case 6: {
+            const int n = rng.uniformInt(8, 40);
+            const double t = static_cast<double>(n) * (n - 1) * (n - 2);
+            return make("Counting", "Ways to award gold, silver and bronze among " + std::to_string(n) + " runners", "ways", t,
+                        std::to_string(n) + " for gold, " + std::to_string(n - 1) + " for silver, " + std::to_string(n - 2) + " for bronze: "
+                            + full(t) + ".",
+                        2);
+        }
+        case 7: {
+            static const std::vector<std::string> words = {"MISSISSIPPI", "BANANA", "STATISTICS", "BOOKKEEPER", "PEPPER",
+                                                           "ARRANGEMENT", "COMMITTEE", "PROBABILITY"};
+            const std::string& word = rng.pick(words);
+            std::string counts;
+            const double t = arrangements(word, &counts);
+            return make("Counting", "Different arrangements of the letters of " + word, "arrangements", t,
+                        std::to_string(word.size()) + "! divided by the factorial of each repeat (" + counts + "): " + full(t) + ".", 2);
+        }
+        case 8: {
+            const int a = rng.uniformInt(5, 15);
+            const int b = rng.uniformInt(5, 15);
+            const double t = fermiChoose(a + b, a);
+            return make("Counting", "Shortest paths along the lines of a " + std::to_string(a) + " " + kTimes + " " + std::to_string(b)
+                                        + " grid, corner to opposite corner", "paths", t,
+                        "Every path is " + std::to_string(a + b) + " steps, " + std::to_string(a) + " of them across: C(" + std::to_string(a + b) + ", "
+                            + std::to_string(a) + ") = " + full(t) + ".",
+                        2);
+        }
+        case 9: {
+            static const std::vector<int> bases = {5, 6, 11, 12};
+            static const std::vector<int> highest = {20, 17, 13, 12}; // largest power below 10^14
+            const int i = rng.uniformInt(0, 3);
+            const int base = bases[static_cast<std::size_t>(i)];
+            const int n = rng.uniformInt(5, highest[static_cast<std::size_t>(i)]);
+            double t = 1;
+            for (int k = 0; k < n; ++k)
+                t *= base;
+            static const char* const logs[] = {"0.699", "0.778", "1.041", "1.079"};
+            return make("Powers & roots", std::to_string(base) + superscript(n), "", t,
+                        "logââ " + std::to_string(base) + " " + kAbout + " " + logs[i] + ", so about 10 to the "
+                            + fixed(std::log10(static_cast<double>(base)) * n, 2) + ". Exactly " + full(t) + ".",
+                        2);
+        }
+        default: {
+            const int n = rng.uniformInt(50, 5000);
+            const double t = fermiChoose(n, 2);
+            return make("Counting", "Handshakes when each of " + commas(n) + " people shakes hands with every other once", "handshakes", t,
+                        "C(" + commas(n) + ", 2) = " + commas(n) + " " + kTimes + " " + commas(n - 1) + " " + kDivide + " 2 = " + full(t) + ".", 2);
         }
         }
     }
@@ -275,7 +400,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                     3);
     }
     case 2: {
-        const int s = rng.uniformInt(10, 80);
+        const int s = rng.uniformInt(16, 80); // at least 1% a day
         const double t = s / std::sqrt(252.0);
         return make("Compounding & vol", "Daily volatility of a stock with " + std::to_string(s) + "% annual volatility", "% a day", t,
                     "Volatility grows with the square root of time and a year has 252 trading days: " + std::to_string(s) + " " + kDivide
@@ -308,7 +433,7 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                     "plus 2): " + full(t) + ".",
                     3);
     }
-    default: {
+    case 6: {
         static const std::vector<int> sizes = {6, 10, 20, 52, 100};
         const int n = rng.pick(sizes);
         const double t = couponCollector(n);
@@ -320,6 +445,72 @@ FermiQuestion computed(Random& rng, int tier, int kind)
                     "Coupon collector: n " + kTimes + " (1 + 1/2 + \xE2\x80\xA6 + 1/n) " + kAbout + " n " + kTimes + " (ln n + 0.58) = "
                         + std::to_string(n) + " " + kTimes + " " + fixed(std::log(static_cast<double>(n)) + 0.5772, 2) + " " + kAbout + " "
                         + formatQuantity(n * (std::log(static_cast<double>(n)) + 0.5772)) + ". Exactly " + full(t) + ".",
+                    3);
+    }
+    case 7: {
+        const int r = rng.uniformInt(3, 12);
+        const int n = rng.uniformInt(10, 40);
+        const double t = 1000.0 * std::pow(1.0 + r / 1200.0, 12.0 * n);
+        return make("Compounding & vol", "$1,000 invested at " + std::to_string(r) + "% a year for " + std::to_string(n) + " years, compounded monthly",
+                    "dollars", t,
+                    "Monthly compounding is close to continuous: about 1,000 " + kTimes + " e^(" + fixed(r / 100.0, 2) + " " + kTimes + " "
+                        + std::to_string(n) + ") = " + full(1000.0 * std::exp(r / 100.0 * n)) + ". Exactly 1,000 " + kTimes + " (1 + "
+                        + fixed(r / 1200.0, 4) + ")" + superscript(12 * n) + " = " + full(t) + ".",
+                    3);
+    }
+    case 8: {
+        static const std::vector<std::string> patterns = {"HTHT", "HHTT", "HTTH", "HHHH", "HTHH", "HHHHH", "HTHTHT", "HHHHHH", "HHHHHHHH"};
+        const std::string& pattern = rng.pick(patterns);
+        const double t = expectedTossesForPattern(pattern);
+        return make("Expectations", "Expected tosses of a fair coin until " + pattern + " first appears", "tosses", t,
+                    "Add 2^k for every k where the first k letters of " + pattern + " equal its last k: " + full(t) + ".", 3);
+    }
+    case 9: {
+        static const std::vector<int> days = {5, 21, 63};
+        const int n = rng.pick(days);
+        const int vol = rng.uniformInt(10, 80);
+        const double t = vol * std::sqrt(n / 252.0);
+        static const char* const names[] = {"a week", "a month", "three months"};
+        const std::size_t which = n == 5 ? 0u : n == 21 ? 1u : 2u;
+        return make("Compounding & vol", "Standard deviation of a stock's return over " + std::string(names[which]) + " (" + std::to_string(n)
+                                             + " trading days) at " + std::to_string(vol) + "% annual volatility", "%", t,
+                    "Scale by the square root of time: " + std::to_string(vol) + " " + kTimes + " " + kRoot + "(" + std::to_string(n) + "/252) = "
+                        + full(t) + ".",
+                    3);
+    }
+    case 10: {
+        struct Hand {
+            const char* name;
+            double count;
+        };
+        const double flushes = 4 * fermiChoose(13, 5) - 40;
+        static const std::vector<Hand> hands = {{"four of a kind", 13.0 * 48},
+                                                {"a full house", 13.0 * 4 * 12 * 6},
+                                                {"a flush (not a straight flush)", 0},
+                                                {"a straight (not a straight flush)", 10.0 * 1024 - 40},
+                                                {"three of a kind", 13.0 * 4 * 66 * 16},
+                                                {"two pair", 78.0 * 36 * 44}};
+        const Hand& h = rng.pick(hands);
+        const double count = h.count > 0 ? h.count : flushes;
+        const double t = fermiChoose(52, 5) / count;
+        return make("Expectations", std::string("One in how many five-card hands is ") + h.name + "?", "hands", t,
+                    "There are 2,598,960 hands and " + full(count) + " of them are " + h.name + ": 2,598,960 " + kDivide + " " + full(count)
+                        + " = " + full(t) + ".",
+                    3);
+    }
+    default: {
+        static const std::vector<int> spans = {365, 1000, 10000, 1000000};
+        const int m = rng.pick(spans);
+        double none = 1.0;
+        int n = 1;
+        while (none > 0.5) {
+            none *= static_cast<double>(m - n) / m;
+            ++n;
+        }
+        return make("Expectations", "People needed for an even chance that two share a birthday, with " + commas(m) + " equally likely days",
+                    "people", n,
+                    "The chance of no match falls below a half once n " + kAbout + " 1.18 " + kTimes + " " + kRoot + commas(m) + " = "
+                        + full(std::round(1.1774 * std::sqrt(static_cast<double>(m)))) + ". Exactly " + std::to_string(n) + ".",
                     3);
     }
     }
@@ -352,10 +543,24 @@ const std::vector<FermiQuestion>& fermiFacts()
     return facts;
 }
 
+int fermiComputedKindCount(int tier)
+{
+    return kKinds[std::max(1, std::min(3, tier)) - 1];
+}
+
 FermiQuestion generateFermiComputed(Random& rng, int tier)
 {
     tier = std::max(1, std::min(3, tier));
-    return computed(rng, tier, rng.uniformInt(0, kKinds[tier - 1] - 1));
+    const int kind = rng.uniformInt(0, kKinds[tier - 1] - 1);
+    return generateFermiComputed(rng, tier, kind);
+}
+
+FermiQuestion generateFermiComputed(Random& rng, int tier, int kind)
+{
+    tier = std::max(1, std::min(3, tier));
+    FermiQuestion q = computed(rng, tier, kind);
+    q.kind = kind;
+    return q;
 }
 
 std::vector<FermiQuestion> generateFermiPaper(Random& rng)
@@ -373,8 +578,8 @@ std::vector<FermiQuestion> generateFermiPaper(Random& rng)
         for (int k = 0; k < kKinds[tier - 1]; ++k)
             kinds.push_back(k);
         rng.shuffle(kinds.begin(), kinds.end());
-        computedQs.push_back(computed(rng, tier, kinds[0]));
-        computedQs.push_back(computed(rng, tier, kinds[1]));
+        computedQs.push_back(generateFermiComputed(rng, tier, kinds[0]));
+        computedQs.push_back(generateFermiComputed(rng, tier, kinds[1]));
     }
 
     std::vector<FermiQuestion> paper;
@@ -513,7 +718,7 @@ FermiScore scoreFermiQuote(double bid, double ask, double truth)
         s.missDecades = std::log10(truth / ask);
     s.hit = truth >= bid && truth <= ask;
     s.penalty = s.widthDecades + (2.0 / kFermiAlpha) * s.missDecades;
-    s.points = static_cast<int>(std::lround(kFermiMaxPoints * std::max(0.0, 1.0 - s.penalty / 2.0)));
+    s.points = static_cast<int>(std::lround(kFermiMaxPoints * std::max(0.0, 1.0 - s.penalty / 3.0)));
     return s;
 }
 

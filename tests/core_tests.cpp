@@ -782,7 +782,8 @@ void testOrderBook()
                 for (std::size_t b = a + 1; b < q.choices.size(); ++b)
                     check(q.choices[a] != q.choices[b], "book choices are distinct: " + q.text);
             check(q.book.valid() && q.book.bids.size() == 4 && q.book.asks.size() == 4, "the book shown is valid: " + q.text);
-            if (category == qp::BookCategory::Sweep || category == qp::BookCategory::Slippage) {
+            // The sweep templates that start "A market BUY/SELL order for N lots", and every slippage one.
+            if ((category == qp::BookCategory::Sweep && q.variant <= 5) || category == qp::BookCategory::Slippage) {
                 const std::size_t at = q.text.find(category == qp::BookCategory::Sweep ? "order for " : "You ");
                 const std::string rest = q.text.substr(at);
                 const std::size_t digits = rest.find_first_of("0123456789");
@@ -815,7 +816,9 @@ void testOrderBook()
                 check(ok, "order sequence playable on the top three levels: " + q.events.back());
                 if (ok) {
                     std::string expected;
-                    if (q.text.find("size at the best bid") != std::string::npos)
+                    if (q.text.find("the mid price") != std::string::npos)
+                        expected = qp::formatPrice(shown.mid(), shown.spread() % 2 == 0 ? 2 : 3);
+                    else if (q.text.find("size at the best bid") != std::string::npos)
                         expected = withThousands(shown.bids.front().size) + " lots";
                     else if (q.text.find("size at the best ask") != std::string::npos)
                         expected = withThousands(shown.asks.front().size) + " lots";
@@ -896,30 +899,33 @@ void testFermi()
           "format quantities in full");
 
     const auto points = [](double bid, double ask, double truth) { return qp::scoreFermiQuote(bid, ask, truth).points; };
-    check(points(1, 2, 1.5) == 85 && points(1, 3, 2) == 76 && points(1, 10, 5) == 50 && points(1, 100, 50) == 0, "Fermi points for hits");
+    check(points(1, 2, 1.5) == 90 && points(1, 3, 2) == 84 && points(1, 10, 5) == 67 && points(1, 100, 50) == 33, "Fermi points for hits");
+    check(points(1, 1000, 50) == 0, "a market 1,000 wide scores nothing");
     const auto exact = qp::scoreFermiQuote(5, 5, 5);
     check(exact.points == 100 && exact.hit && exact.quoted, "a zero-width hit scores 100");
     const auto above = qp::scoreFermiQuote(1, 2, 4);
-    check(above.points == 0 && !above.hit && std::abs(above.missDecades - std::log10(2.0)) < 1e-12, "missing by a factor of 2 scores 0");
-    check(points(1, 2, 2.2) >= 60 && points(1, 2, 2.2) <= 68, "a near miss still scores");
+    check(above.points == 23 && !above.hit && std::abs(above.missDecades - std::log10(2.0)) < 1e-12, "missing by a factor of 2 scores 23");
+    check(points(1, 2, 2.2) == 81, "missing by 10% still scores 81");
+    check(points(1, 2, 8) == 0, "missing by a factor of 4 scores nothing");
     check(qp::scoreFermiQuote(2, 4, 2).hit && qp::scoreFermiQuote(2, 4, 4).hit, "the bid and the ask count as inside");
     for (double w : {1.5, 2.0, 4.0, 10.0})
         check(points(10 / w, 10 * w, 10) <= points(10 / std::sqrt(w), 10 * std::sqrt(w), 10), "widening a hit never helps");
 
-    // Properness: with log10(truth) ~ N(0, 0.3), quoting the 10th-90th percentiles beats narrower and wider ranges.
+    // Properness: with log10(truth) ~ N(0, 0.3), quoting the 15th-85th percentiles (the 70% range, as alpha = 0.3)
+    // beats narrower and wider ranges.
     {
         qp::Random r(42);
         const double sd = 0.3;
-        double p1090 = 0, p2575 = 0, p0298 = 0;
+        double p1585 = 0, p2575 = 0, p0595 = 0;
         const int samples = 20000;
         for (int i = 0; i < samples; ++i) {
             const double truth = std::pow(10.0, r.normal(0, sd));
             const auto pen = [&](double z) { return qp::scoreFermiQuote(std::pow(10.0, -z * sd), std::pow(10.0, z * sd), truth).penalty; };
-            p1090 += pen(1.2816);
+            p1585 += pen(1.0364);
             p2575 += pen(0.6745);
-            p0298 += pen(2.0537);
+            p0595 += pen(1.6449);
         }
-        check(p1090 < p2575 && p1090 < p0298, "the 80% range minimises the expected penalty");
+        check(p1585 < p2575 && p1585 < p0595, "the 70% range minimises the expected penalty");
     }
 
     qp::Random rng(99);
@@ -999,9 +1005,9 @@ void testFermi()
             const double t = g.current().truth;
             check(g.quote(t / 1.5, t * 1.5), "quote accepted");
             const int pts = g.history().back().score.points;
-            check(pts >= 82 && pts <= 83, "a 1.5x market either side scores 82-83");
+            check(pts == 88, "a 1.5x market either side scores 88");
         }
-        check(g.hits() == 10 && g.total() >= 820 && g.total() <= 830, "always inside");
+        check(g.hits() == 10 && g.total() == 880, "always inside");
     }
 }
 
@@ -1395,9 +1401,9 @@ void testWorkout()
     qp::Random practiceRng(12345);
     for (const qp::DrillItem& d : qp::generateWorkout(practiceRng))
         mix(qp::drillKey(d) + d.answer);
-    if (hash != 0x35091b24a31dfb84ULL)
+    if (hash != 0x053961d296013fccULL)
         std::cout << "workout fingerprint " << std::hex << hash << std::dec << "\n";
-    check(hash == 0x35091b24a31dfb84ULL, "workouts are the same on every platform");
+    check(hash == 0x053961d296013fccULL, "workouts are the same on every platform");
 }
 
 // ---- Round 6: varied question templates ----
@@ -2069,6 +2075,214 @@ void testOptionsVariants()
     check(distinctTexts, "no options question twice in a paper");
 }
 
+// The number of lots in "... order for 1,200 lots" or "You buy 1,200 lots".
+int lotsAfter(const std::string& text, const std::string& key)
+{
+    const std::size_t at = text.find(key);
+    if (at == std::string::npos)
+        return -1;
+    std::string digits;
+    for (std::size_t k = at + key.size(); k < text.size() && (std::isdigit(static_cast<unsigned char>(text[k])) || text[k] == ','); ++k)
+        if (text[k] != ',')
+            digits += text[k];
+    return std::atoi(digits.c_str());
+}
+
+std::string oneDecimal(double v, const std::string& suffix)
+{
+    const long long r = std::llround(v * 10);
+    return (r < 0 ? "\xE2\x88\x92" : "") + std::to_string(std::llabs(r) / 10) + "." + std::to_string(std::llabs(r) % 10) + suffix;
+}
+
+void testBookVariants()
+{
+    qp::Random rng(5050);
+    for (int c = 0; c < qp::kBookCategoryCount; ++c) {
+        const auto category = static_cast<qp::BookCategory>(c);
+        for (int v = 0; v < qp::bookVariantCount(category); ++v) {
+            bool ok = true, recomputed = true;
+            std::string example;
+            for (int i = 0; i < 200; ++i) {
+                const auto q = qp::generateBookQuestion(rng, category, v);
+                bool good = q.variant == v && q.category == category && q.tier == qp::bookCategoryTier(category) && q.book.valid()
+                            && q.book.bids.size() == 4 && q.book.asks.size() == 4 && q.choices.size() == 5 && q.correct >= 0
+                            && q.correct < 5 && q.choices[static_cast<std::size_t>(q.correct)] == q.answer && !q.explanation.empty();
+                for (std::size_t a = 0; a < q.choices.size(); ++a)
+                    for (std::size_t b = a + 1; b < q.choices.size(); ++b)
+                        good = good && q.choices[a] != q.choices[b];
+                ok = ok && good;
+                std::optional<std::string> expected;
+                const qp::OrderBook& b = q.book;
+                const bool buy = q.text.find("BUY") != std::string::npos || q.text.rfind("You buy", 0) == 0;
+                switch (category) {
+                case qp::BookCategory::SpreadMid:
+                    if (v == 4) {
+                        const bool bids = q.text.find("bid") != std::string::npos;
+                        expected = qp::formatCents((bids ? b.bids : b.asks)[1].price);
+                    } else if (v == 5) {
+                        const bool bids = q.text.find("bid at") != std::string::npos;
+                        const auto& l = bids ? b.bids : b.asks;
+                        expected = withThousands(l[0].size + l[1].size + l[2].size) + " lots";
+                    } else if (v == 7) {
+                        expected = oneDecimal(b.spread() / 2.0, "\xC2\xA2");
+                    }
+                    break;
+                case qp::BookCategory::SingleEvent:
+                    if (v >= 5) {
+                        qp::OrderBook after = b;
+                        good = q.events.size() == 1 && replayBookEvent(after, q.events[0]) && after.valid();
+                        ok = ok && good;
+                        if (!good)
+                            break;
+                        if (q.text.find("the mid price") != std::string::npos)
+                            expected = qp::formatPrice(after.mid(), after.spread() % 2 == 0 ? 2 : 3);
+                        else if (q.text.find("size at the best bid") != std::string::npos)
+                            expected = withThousands(after.bids.front().size) + " lots";
+                        else if (q.text.find("size at the best ask") != std::string::npos)
+                            expected = withThousands(after.asks.front().size) + " lots";
+                        else if (q.text.find("spread") != std::string::npos)
+                            expected = std::to_string(after.spread()) + "\xC2\xA2";
+                        else if (q.text.find("best bid") != std::string::npos)
+                            expected = qp::formatCents(after.bestBid());
+                        else
+                            expected = qp::formatCents(after.bestAsk());
+                    }
+                    break;
+                case qp::BookCategory::Sweep:
+                    if (v == 4) {
+                        const int qty = lotsAfter(q.text, "order for ");
+                        const auto r = qp::sweep(b, buy ? qp::Side::Buy : qp::Side::Sell, qty);
+                        const auto& l = buy ? b.asks : b.bids;
+                        expected = withThousands(l[r.fills.size() - 1].size - r.fills.back().size) + " lots";
+                    } else if (v == 6) {
+                        const auto& l = buy ? b.asks : b.bids;
+                        int total = 0;
+                        for (const auto& level : l)
+                            if (q.text.find(qp::formatCents(level.price) + " on any fill") != std::string::npos) {
+                                for (const auto& upto : l) {
+                                    total += upto.size;
+                                    if (upto.price == level.price)
+                                        break;
+                                }
+                            }
+                        expected = withThousands(total) + " lots";
+                    }
+                    break;
+                case qp::BookCategory::Microprice:
+                    if (v == 3) {
+                        qp::OrderBook after = b;
+                        if (q.events.size() == 1 && replayBookEvent(after, q.events[0])) {
+                            const double mp = qp::microprice(after);
+                            expected = qp::formatPrice(mp, std::abs(mp * 10 - std::round(mp * 10)) < 1e-6 ? 3 : 4);
+                        }
+                    }
+                    break;
+                case qp::BookCategory::Tape: {
+                    int buys = 0, volume = 0, up = 0;
+                    std::vector<qp::TapePrint> bPrints;
+                    for (std::size_t k = 0; k < q.tape.size(); ++k) {
+                        volume += q.tape[k].size;
+                        if (q.tape[k].buyerInitiated) {
+                            buys += q.tape[k].size;
+                            bPrints.push_back(q.tape[k]);
+                        }
+                        up += k > 0 && q.tape[k].price > q.tape[k - 1].price ? 1 : 0;
+                    }
+                    if (v == 3 && buys * 100 % volume == 0)
+                        expected = std::to_string(buys * 100 / volume) + "%";
+                    if (v == 4)
+                        expected = qp::formatPrice(qp::tapeVwap(bPrints), 3);
+                    if (v == 5)
+                        expected = std::to_string(up);
+                    break;
+                }
+                case qp::BookCategory::Slippage:
+                    if (v == 4) {
+                        const int qty = lotsAfter(q.text, q.text.rfind("You buy", 0) == 0 ? "You buy " : "You sell ");
+                        const auto r = qp::sweep(b, buy ? qp::Side::Buy : qp::Side::Sell, qty);
+                        expected = oneDecimal(2 * std::abs(r.vwap - b.mid()), "\xC2\xA2");
+                    }
+                    break;
+                default:
+                    break;
+                }
+                if (expected && *expected != q.answer) {
+                    recomputed = false;
+                    example = q.text + " -> " + q.answer + " vs " + *expected;
+                }
+            }
+            const std::string name = std::string(qp::bookCategoryName(category)) + " v" + std::to_string(v);
+            check(ok, "order book template is well formed: " + name);
+            check(recomputed, "order book answer recomputed: " + name + " " + example);
+        }
+    }
+    bool tiers = true, distinctTemplates = true;
+    for (int p = 0; p < 50; ++p) {
+        const auto paper = qp::generateBookPaper(rng);
+        std::set<std::pair<int, int>> templates;
+        for (std::size_t i = 0; i < paper.size(); ++i) {
+            tiers = tiers && paper[i].tier == (i < 6 ? 1 : i < 14 ? 2 : 3);
+            distinctTemplates = distinctTemplates && templates.insert({static_cast<int>(paper[i].category), paper[i].variant}).second;
+        }
+        tiers = tiers && paper.size() == 20;
+    }
+    check(tiers, "order book papers keep their 6/8/6 tiers");
+    check(distinctTemplates, "no order book template twice in a paper");
+}
+
+void testFermiKinds()
+{
+    qp::Random rng(3030);
+    check(qp::fermiComputedKindCount(1) == 10 && qp::fermiComputedKindCount(2) == 11 && qp::fermiComputedKindCount(3) == 12,
+          "10, 11 and 12 computed Fermi kinds");
+    bool sawSeconds = false, sawBanana = false, sawMississippi = false, sawFullHouse = false, sawHhtt = false, saw365 = false;
+    for (int tier = 1; tier <= 3; ++tier)
+        for (int kind = 0; kind < qp::fermiComputedKindCount(tier); ++kind) {
+            bool ok = true;
+            for (int i = 0; i < 200; ++i) {
+                const auto q = qp::generateFermiComputed(rng, tier, kind);
+                ok = ok && q.kind == kind && q.tier == tier && q.computed && std::isfinite(q.truth) && q.truth >= 1 && q.truth < 1e14
+                     && !q.prompt.empty() && !q.explanation.empty() && !q.category.empty();
+                const auto n = intsIn(q.prompt);
+                if (tier == 1 && kind == 5) {
+                    ok = ok && q.truth == 31536000.0 * static_cast<double>(n[0]);
+                    sawSeconds = true;
+                }
+                if (q.prompt == "Different arrangements of the letters of BANANA") {
+                    ok = ok && q.truth == 60;
+                    sawBanana = true;
+                }
+                if (q.prompt == "Different arrangements of the letters of MISSISSIPPI") {
+                    ok = ok && q.truth == 34650;
+                    sawMississippi = true;
+                }
+                if (q.prompt == "One in how many five-card hands is a full house?") {
+                    ok = ok && std::abs(q.truth - 694.17) < 0.01;
+                    sawFullHouse = true;
+                }
+                if (q.prompt == "Expected tosses of a fair coin until HHTT first appears") {
+                    ok = ok && q.truth == 16;
+                    sawHhtt = true;
+                }
+                if (tier == 3 && kind == 11 && n.size() >= 1 && n[0] == 365) {
+                    ok = ok && q.truth == 23;
+                    saw365 = true;
+                }
+            }
+            check(ok, "computed Fermi kind is complete and in range: tier " + std::to_string(tier) + " kind " + std::to_string(kind));
+        }
+    check(sawSeconds && sawBanana && sawMississippi && sawFullHouse && sawHhtt && saw365, "Fermi exact values: seconds, BANANA, "
+          "MISSISSIPPI, full house, HHTT, birthdays");
+    bool distinct = true, facts = true;
+    for (int p = 0; p < 200; ++p) {
+        const auto paper = qp::generateFermiPaper(rng);
+        distinct = distinct && paper[0].kind != paper[2].kind && paper[4].kind != paper[5].kind && paper[7].kind != paper[9].kind;
+        facts = facts && !paper[1].computed && !paper[3].computed && !paper[6].computed && !paper[8].computed;
+    }
+    check(distinct, "two different computed kinds per tier");
+    check(facts && qp::fermiFacts().size() == 36, "the 36 facts stay at 2, 4, 7 and 9");
+}
+
 } // namespace
 
 int main()
@@ -2091,7 +2305,9 @@ int main()
     testBetting();
     testMultitask();
     testOrderBook();
+    testBookVariants();
     testFermi();
+    testFermiKinds();
     testRandom();
     testCalendar();
     testStreak();
