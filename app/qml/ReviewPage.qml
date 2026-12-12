@@ -155,7 +155,13 @@ Page {
                     RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
-                        Label { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight }
+                        Label {
+                            Layout.fillWidth: true
+                            // Cards saved from a game carry its key ("eighty"); show the game's name.
+                            readonly property var game: GameCatalog.find(modelData.name)
+                            text: game ? game.name : modelData.name
+                            elide: Text.ElideRight
+                        }
                         Label { text: modelData.count; color: Theme.textMuted; font.bold: true }
                     }
                 }

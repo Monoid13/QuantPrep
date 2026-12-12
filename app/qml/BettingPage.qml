@@ -191,15 +191,17 @@ Page {
         // ---- Play ----
         Item {
             id: play
+            // Phones on their side: everything tighter so Bet and Pass stay on screen.
+            readonly property bool compact: height < 440
 
             ColumnLayout {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.topMargin: 8
-                anchors.bottomMargin: Theme.gutter
+                anchors.topMargin: play.compact ? 2 : 8
+                anchors.bottomMargin: play.compact ? 8 : Theme.gutter
                 width: Math.min(parent.width - Theme.gutter * 2, Theme.maxContentWidth)
-                spacing: 10
+                spacing: play.compact ? 4 : 10
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -227,14 +229,14 @@ Page {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: 150
+                    Layout.minimumHeight: play.compact ? 70 : 150
                     radius: Theme.radius
                     color: Theme.surface
                     border.color: Theme.border
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 16
+                        anchors.margins: play.compact ? 8 : 16
                         visible: !page.cooling
                         spacing: 10
                         Label {
@@ -253,12 +255,13 @@ Page {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: "Pays " + game.payoutText
-                            font.pixelSize: 26
+                            font.pixelSize: play.compact ? 18 : 26
                             font.bold: true
                             color: Theme.warning
                         }
                         Label {
                             Layout.fillWidth: true
+                            visible: !play.compact
                             horizontalAlignment: Text.AlignHCenter
                             text: "Win $" + (Number.isInteger(game.payout) ? game.payout : game.payout.toFixed(2)) + " for every $1 staked, or lose the $1"
                             font.pixelSize: 13
@@ -292,7 +295,7 @@ Page {
                     horizontalAlignment: Text.AlignHCenter
                     text: page.stake === 0 ? "Stake 0%: pass"
                                            : "Stake " + page.stake + "% = " + page.money(game.bankroll * page.stake / 100)
-                    font.pixelSize: 18
+                    font.pixelSize: play.compact ? 15 : 18
                     font.bold: true
                     color: page.stake === 0 ? Theme.textMuted : Theme.text
                 }
@@ -300,6 +303,7 @@ Page {
                 Slider {
                     id: slider
                     Layout.fillWidth: true
+                    Layout.preferredHeight: play.compact ? 28 : -1
                     from: 0
                     to: game.maxPercent
                     stepSize: 1
@@ -319,7 +323,7 @@ Page {
                             id: chip
                             required property int modelData
                             Layout.fillWidth: true
-                            implicitHeight: 38
+                            implicitHeight: play.compact ? 30 : 38
                             focusPolicy: Qt.NoFocus
                             enabled: !page.cooling
                             onClicked: page.setStake(modelData)
@@ -346,7 +350,7 @@ Page {
                     spacing: 10
                     AccentButton {
                         Layout.preferredWidth: 1
-                        implicitHeight: 58
+                        implicitHeight: play.compact ? 42 : 58
                         outlined: true
                         text: "Pass"
                         font.pixelSize: 18
@@ -356,7 +360,7 @@ Page {
                     }
                     AccentButton {
                         Layout.preferredWidth: 1
-                        implicitHeight: 58
+                        implicitHeight: play.compact ? 42 : 58
                         text: page.stake > 0 ? "Bet " + page.money(game.bankroll * page.stake / 100) : "Bet"
                         font.pixelSize: 18
                         focusPolicy: Qt.NoFocus

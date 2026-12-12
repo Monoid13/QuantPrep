@@ -134,15 +134,17 @@ Page {
         // ---- Play ----
         Item {
             id: play
+            // Phones on their side: everything tighter so Pump and Bank stay on screen.
+            readonly property bool compact: height < 440
 
             ColumnLayout {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.topMargin: 8
-                anchors.bottomMargin: Theme.gutter
+                anchors.topMargin: play.compact ? 2 : 8
+                anchors.bottomMargin: play.compact ? 8 : Theme.gutter
                 width: Math.min(parent.width - Theme.gutter * 2, Theme.maxContentWidth)
-                spacing: 10
+                spacing: play.compact ? 4 : 10
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -188,7 +190,7 @@ Page {
                     id: stage
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: 160
+                    Layout.minimumHeight: play.compact ? 60 : 160
 
                     Balloon {
                         id: balloon
@@ -238,7 +240,7 @@ Page {
                 // Hidden odds: what this game has shown so far, to estimate from.
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 2
+                    columns: play.compact ? 4 : 2
                     columnSpacing: 8
                     rowSpacing: 4
                     Repeater {
@@ -272,7 +274,7 @@ Page {
                     spacing: 10
                     AccentButton {
                         Layout.preferredWidth: 1
-                        implicitHeight: 64
+                        implicitHeight: play.compact ? 46 : 64
                         text: "Pump"
                         font.pixelSize: 20
                         focusPolicy: Qt.NoFocus
@@ -281,7 +283,7 @@ Page {
                     }
                     AccentButton {
                         Layout.preferredWidth: 1
-                        implicitHeight: 64
+                        implicitHeight: play.compact ? 46 : 64
                         text: game.pumps > 0 ? "Bank " + game.pot : "Bank"
                         font.pixelSize: 20
                         fill: Theme.blue
