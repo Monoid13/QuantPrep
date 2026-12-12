@@ -172,10 +172,15 @@ jobs:
           "$QT_IOS/bin/qt-cmake" -S . -B build-ios -G Xcode \
             -DQT_HOST_PATH="$QT_HOST" \
             -DCMAKE_BUILD_TYPE=Release
+          # Without pipefail, `| tail` hid a failed xcodebuild and an app with no executable was packaged.
+          set -o pipefail
           xcodebuild -project build-ios/QuantPrep.xcodeproj -target QuantPrep -configuration Release \
-            -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 40
+            -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcodebuild.log 2>&1 \
+            || { grep -E "error:|Undefined symbols|BUILD FAILED" -A3 xcodebuild.log | head -n 80; tail -n 40 xcodebuild.log; exit 1; }
+          tail -n 20 xcodebuild.log
           APP=$(find build-ios -type d -name 'QuantPrep.app' -path '*Release-iphoneos*' | head -n1)
           test -n "$APP"
+          test -f "$APP/QuantPrep" || { echo "The app bundle has no QuantPrep executable"; ls -la "$APP"; exit 1; }
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
 
       - name: Package
