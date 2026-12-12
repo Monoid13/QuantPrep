@@ -176,6 +176,10 @@ Page {
             formatAverage: (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1) }
         }
         ScoreSection {
+            title: "Order book"
+            entries: [{ key: "orderbook", name: "", color: Theme.orange }]
+        }
+        ScoreSection {
             title: "ETF arbitrage (P&L)"
             entries: [{ key: "etf", name: "", color: Theme.blue }]
             format: (v) => (Math.round(v) < 0 ? "−$" : "$") + Math.abs(Math.round(v))

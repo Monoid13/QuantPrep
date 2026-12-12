@@ -146,6 +146,20 @@ Page {
         }
 
         GameCard {
+            title: "Order Book"
+            tag: "BOOK"
+            glyph: "▤"
+            tint: Theme.orange
+            subtitle: "20 questions on reading a depth ladder and trade tape: spread, mid, microprice, sweep prices, "
+                      + "queue position and the book after each order."
+            stat: {
+                StatsStore.revision
+                return StatsStore.hasScores("orderbook") ? "Best: " + StatsStore.best("orderbook").toFixed(0) + " / 20" : ""
+            }
+            onClicked: page.open("OrderBookPage")
+        }
+
+        GameCard {
             title: "ETF Arbitrage"
             tag: "SIMULATION"
             glyph: "≈"
