@@ -168,6 +168,10 @@ questions on the device, import them as JSON, or bundle them in `app/data/questi
 - **Notes and stars.** Keep your working for each question, and star questions to find them later.
 - **Photos.** Take a photo of your working or the answer with the camera, or add one from your photo library.
   Photos are stored on the device with the question; tap one to view it full screen and zoom.
+- **Images on new questions.** The Add question form has an Images section: **Add image** (or **Take photo**) attaches
+  a diagram, a screenshot of the question or a photo of the answer before the question is saved. Images are copied
+  into the app's own data folder straight away, kept with the question on save (and in backups), and dropped if you
+  leave without saving. Editing a question adds or removes its images on Save.
 - **Answer checking.** Answers match by value, so `1/6`, `2/12`, `0.167` and `16.7%` are all accepted. Answers rounded
   to fewer than three significant figures are reported as close.
 - **Filters.** Search by text, tags or your notes, and filter by category, difficulty, status, starred, or
@@ -205,7 +209,8 @@ the import can be undone. On iPhone the backup is saved to Files › On My iPhon
 
 The layout adapts to the device:
 
-- Phones get the whole screen. On desktop the window opens at a phone-like size that fits the monitor.
+- Phones get the whole screen. On desktop the window opens at a phone-like size (440 wide, up to 900 tall) that
+  fits the monitor, and can be resized down to 360×560 or maximised. Qt applies Windows display scaling itself.
 - Content stays clear of the status bar, navigation or gesture bar and notches. On Qt 6.9 and later this uses
   `QWindow::safeAreaMargins()`; on older versions it compares the window with the screen's available area, which
   covers Android 15's edge-to-edge mode.
@@ -287,13 +292,16 @@ Open `build-ios/QuantPrep.xcodeproj` in Xcode, choose your signing team and run 
 
 ### Ready-made builds (GitHub Actions)
 
-`.github/workflows/release.yml` builds both apps on GitHub. Every push to a branch other than `main` produces
+`.github/workflows/release.yml` builds the apps on GitHub. Every push to a branch other than `main` produces
 them under **Actions > the run > Artifacts**, and pushing a `v*` tag attaches them to a release.
 
 - **Android:** `ToiletTrading-<version>-android-arm64.apk`. Open it on the phone to install.
 - **iPhone:** `ToiletTrading-<version>-ios.zip`, holding an unsigned `.ipa` and `HOW-TO-INSTALL.txt`. Apple only runs
   signed apps, so install the `.ipa` with a sideloading tool such as [Sideloadly](https://sideloadly.io) or AltStore,
   which signs it with your Apple ID. With a free Apple ID the app has to be reinstalled every 7 days.
+- **Windows:** `ToiletTrading-<version>-windows-x64.zip` (Actions artifact `ToiletTrading-windows`, or the Releases
+  page for tagged versions). Unzip it anywhere and run `ToiletTrading.exe`; no installer is needed. Windows may show
+  a SmartScreen warning because the exe is unsigned: choose **More info > Run anyway**.
 
 ## Adding questions
 
