@@ -9,7 +9,13 @@ It runs on Android and iOS, and on desktop for development.
 back button returns to Practice before leaving the app. Practice opens with today's Daily Workout (streak, the last
 seven days and a Start button or today's score) and the Review Mistakes count, then every game as an app icon in a
 launcher grid, grouped into Mental maths, Probability & risk, Trading and Games. Touch and hold an icon for the
-game's description and best score; the search field filters the games by name or topic.
+game's description and best score; the search field filters the games by name or topic. Tapping the tab you are
+already on scrolls it back to the top.
+
+**Game screens.** Each set-up screen starts with the game's icon and what it is about, then
+its best, average and games played once there are scores, then its options; Start is pinned to the bottom of the
+screen so it never needs scrolling to. Results end with Back to set-up and Play again, pinned the same way. While a
+round is running, Back asks before leaving it (the round isn't scored); this can be turned off in Settings.
 
 **Daily Workout.** One fixed set of 30 untimed questions per local calendar day: 10 arithmetic, 4 from 80 in 8,
 4 number sequences, 3 probability and EV estimates, 3 options questions (one per difficulty tier), 3 order-book
@@ -147,7 +153,11 @@ The poker engine comes from the Hold'em Lab project and lives in `poker/` as a p
 
 **Progress.** Personal bests, averages and score history, plus question-bank progress by category.
 
-**Back up & restore.** On the Progress screen, Export backup saves everything in one `.json` file: your questions,
+**Settings.** The gear at the top of Practice, Study and Progress opens Settings: whether Back asks before leaving a
+round, whether wrong answers are saved for Review Mistakes, a Reset for each game's scores on its own (Daily Workout's
+also resets the streak), backups, resetting all statistics, and the app version.
+
+**Back up & restore.** In Settings › Data, Export backup saves everything in one `.json` file: your questions,
 notes, highlights, solved and review marks, photos, game scores, daily workouts, the mistake deck, poker history and
 settings. Import backup restores
 it on a reinstalled app or a new phone, replacing what is there; a safety copy of the current data is kept first, so
