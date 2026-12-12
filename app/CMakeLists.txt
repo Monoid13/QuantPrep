@@ -73,6 +73,7 @@ set(QUANTPREP_QML_FILES
     qml/SegmentedChoice.qml
     qml/SettingsPage.qml
     qml/EstimatePage.qml
+    qml/StatsSprintPage.qml
 )
 if(Qt6Multimedia_FOUND)
     list(APPEND QUANTPREP_QML_FILES qml/CameraPage.qml)
@@ -120,6 +121,7 @@ qt_add_qml_module(QuantPrep
         src/orderbookgame.h src/orderbookgame.cpp
         src/fermigame.h src/fermigame.cpp
         src/estimationgame.h src/estimationgame.cpp
+        src/statssprintgame.h src/statssprintgame.cpp
         src/dayclock.h
         src/bookview.h src/bookview.cpp
         src/drillrunner.h src/drillrunner.cpp

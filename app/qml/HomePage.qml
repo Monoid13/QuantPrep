@@ -156,6 +156,8 @@ Page {
                    : ""
         case "probability":
             return StatsStore.hasScores("probability") ? "Best: " + StatsStore.best("probability").toFixed(0) + " / 24" : ""
+        case "stats":
+            return StatsStore.hasScores("stats") ? "Best: " + StatsStore.best("stats").toFixed(0) + " / 20" : ""
         case "balloons":
             return StatsStore.hasScores("balloons-hidden") ? "Best: " + StatsStore.best("balloons-hidden").toFixed(0) : ""
         case "betting": {

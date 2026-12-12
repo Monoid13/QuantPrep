@@ -184,6 +184,21 @@ DrillItem drillFromProbability(const ProbabilityQuestion& question)
     return d;
 }
 
+DrillItem drillFromStats(const StatsQuestion& question)
+{
+    DrillItem d;
+    d.game = "stats";
+    d.section = "Stats Sprint";
+    d.topic = statsCategoryName(question.category);
+    d.prompt = question.text;
+    d.kind = DrillKind::Choice;
+    d.choices = question.choices;
+    d.correct = question.correct;
+    d.answer = question.answer;
+    d.explanation = question.explanation;
+    return d;
+}
+
 DrillItem drillFromOptions(const OptionsQuestion& question)
 {
     DrillItem d;

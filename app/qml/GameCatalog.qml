@@ -37,6 +37,12 @@ QtObject {
           keywords: "expected value odds",
           statsKeys: ["probability"],
           subtitle: "Probability and expected-value questions: half need the exact answer, half a good estimate." },
+        { key: "stats", name: "Stats Sprint", glyph: "σ", tint: Theme.blue, section: "PROBABILITY & RISK",
+          tag: "STATS", page: "StatsSprintPage",
+          keywords: "statistics mean variance correlation regression normal confidence sharpe",
+          statsKeys: ["stats"],
+          subtitle: "20 statistics questions in 10 minutes: variance, correlation, regression, the normal curve, "
+                    + "confidence intervals and annualising volatility." },
         { key: "balloons", name: "Balloon Risk", glyph: "◉", tint: Theme.danger, section: "PROBABILITY & RISK",
           tag: "RISK", page: "BalloonPage", keywords: "pump pop bank",
           statsKeys: ["balloons-hidden"],

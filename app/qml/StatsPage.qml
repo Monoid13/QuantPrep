@@ -108,6 +108,10 @@ Page {
             entries: [{ key: "probability", name: "", color: Theme.accent }]
         }
         ScoreSection {
+            title: "Stats sprint"
+            entries: [{ key: "stats", name: "", color: Theme.blue }]
+        }
+        ScoreSection {
             title: "Market making (P&L)"
             entries: [{ key: "market", name: "", color: Theme.accent }]
             format: (v) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(r % 1 === 0 ? 0 : 1) }

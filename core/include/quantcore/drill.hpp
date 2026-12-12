@@ -9,6 +9,7 @@
 #include "quantcore/probability.hpp"
 #include "quantcore/random.hpp"
 #include "quantcore/sequences.hpp"
+#include "quantcore/statistics.hpp"
 
 #include <string>
 #include <vector>
@@ -59,6 +60,7 @@ DrillItem drillFromEighty(const EightyQuestion& question);
 DrillItem drillFromSequence(const SequencePuzzle& puzzle);
 DrillItem drillFromEstimation(const EstimationProblem& problem);
 DrillItem drillFromProbability(const ProbabilityQuestion& question);
+DrillItem drillFromStats(const StatsQuestion& question);
 DrillItem drillFromOptions(const OptionsQuestion& question);
 DrillItem drillFromBook(const BookQuestion& question);
 // An order-of-magnitude multiple choice: five answers a factor of ten apart, the truth at a random place.

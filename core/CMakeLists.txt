@@ -12,6 +12,7 @@ add_library(quantcore STATIC
     include/quantcore/market.hpp
     include/quantcore/etfsim.hpp
     include/quantcore/options.hpp
+    include/quantcore/statistics.hpp
     include/quantcore/betting.hpp
     include/quantcore/multitask.hpp
     include/quantcore/orderbook.hpp
@@ -32,6 +33,7 @@ add_library(quantcore STATIC
     src/market.cpp
     src/etfsim.cpp
     src/options.cpp
+    src/statistics.cpp
     src/betting.cpp
     src/multitask.cpp
     src/orderbook.cpp
