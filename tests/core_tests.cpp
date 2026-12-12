@@ -327,29 +327,55 @@ void testProbability()
 void testMarket()
 {
     qp::Random rng(21);
-    double fairQuoting = 0.0, badQuoting = 0.0;
-    const int games = 3000;
-    for (int g = 0; g < games; ++g) {
-        qp::MarketGame good, bad;
-        good.start(rng);
-        bad.start(rng);
-        check(!good.quote(rng, 10, 10 + good.scenario().maxWidth + 1), "too wide a quote is refused");
-        while (!good.finished()) {
-            const double f = good.fairValue();
-            const double w = good.scenario().kind == qp::MarketScenario::Kind::Dice ? 1.5 : 3.0;
-            check(good.quote(rng, f - w / 2, f + w / 2), "valid quote accepted");
+    const int kinds = 7;
+    std::vector<double> good(kinds, 0.0), bad(kinds, 0.0), bias(kinds, 0.0), biasSq(kinds, 0.0);
+    std::vector<int> games(kinds, 0);
+    bool exact = true, rounds = true, valid = true, labels = true;
+    for (int g = 0; g < 6000; ++g) {
+        qp::MarketGame a, b;
+        a.start(rng);
+        b.start(rng);
+        const int k = static_cast<int>(a.scenario().kind);
+        ++games[static_cast<std::size_t>(k)];
+        const double z = (a.trueValue() - a.fairValue()) / a.scenario().maxWidth;
+        bias[static_cast<std::size_t>(k)] += z;
+        biasSq[static_cast<std::size_t>(k)] += z * z;
+        valid = valid && !a.quote(rng, 10, 10 + a.scenario().maxWidth + 1) && !a.scenario().fairRule.empty();
+        while (!a.finished()) {
+            const double f = a.fairValue();
+            const double w = a.scenario().maxWidth / 2;
+            valid = valid && a.quote(rng, f - w / 2, f + w / 2);
         }
-        while (!bad.finished()) {
-            const double f = bad.fairValue() + 4.0; // persistently too high
-            bad.quote(rng, f - 0.5, f + 0.5);
+        for (int i = 0; i < a.scenario().items; ++i)
+            labels = labels && !a.itemLabel(i).empty();
+        while (!b.finished()) {
+            const double f = b.fairValue() + 1.5 * b.scenario().maxWidth; // persistently too high
+            b.quote(rng, f - b.scenario().tick, f + b.scenario().tick);
         }
-        check(static_cast<int>(good.history().size()) == good.scenario().items, "one round per item");
-        check(std::abs(good.fairValue() - good.trueValue()) < 1e-9, "fair value is exact once all is revealed");
-        fairQuoting += good.finalPnl();
-        badQuoting += bad.finalPnl();
+        rounds = rounds && static_cast<int>(a.history().size()) == a.scenario().items;
+        exact = exact && std::abs(a.fairValue() - a.trueValue()) < 1e-9;
+        good[static_cast<std::size_t>(k)] += a.finalPnl();
+        bad[static_cast<std::size_t>(static_cast<int>(b.scenario().kind))] += b.finalPnl();
     }
-    check(fairQuoting / games > 0.5, "quoting around fair value makes money on average");
-    check(badQuoting / games < -2.0, "quoting off fair value loses on average");
+    check(valid, "fair quotes accepted, too wide refused, every game explains fair value");
+    check(rounds && exact && labels, "one round per item; fair value exact once all is revealed; items labelled");
+    for (int k = 0; k < kinds; ++k) {
+        const auto i = static_cast<std::size_t>(k);
+        check(games[i] > 400, "every market kind comes up: " + std::to_string(k));
+        if (games[i] == 0)
+            continue;
+        // (true − fair at the start) / max width averages to about 0: within 0.05, or four standard errors.
+        const double mean = bias[i] / games[i];
+        const double se = std::sqrt(std::max(0.0, biasSq[i] / games[i] - mean * mean) / games[i]);
+        check(std::abs(mean) < std::max(0.05, 4 * se), "fair value is unbiased at the start: kind " + std::to_string(k));
+        check(good[i] / games[i] > 0, "quoting around fair value makes money: kind " + std::to_string(k));
+    }
+    double badTotal = 0;
+    for (double v : bad)
+        badTotal += v;
+    check(badTotal / 6000 < -2.0, "quoting off fair value loses on average");
+    for (int k = 0; k < kinds; ++k)
+        check(bad[static_cast<std::size_t>(k)] < 0, "quoting off fair value loses: kind " + std::to_string(k));
 }
 
 void testEtfSim()

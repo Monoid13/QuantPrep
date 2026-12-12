@@ -18,6 +18,8 @@ class MarketMaker : public QObject {
     Q_PROPERTY(bool finished READ finished NOTIFY stateChanged)
     Q_PROPERTY(QString title READ title NOTIFY stateChanged)
     Q_PROPERTY(QString description READ description NOTIFY stateChanged)
+    // How fair value is worked out for this game, for the results.
+    Q_PROPERTY(QString fairRule READ fairRule NOTIFY stateChanged)
     Q_PROPERTY(bool cards READ cards NOTIFY stateChanged)
     Q_PROPERTY(double maxWidth READ maxWidth NOTIFY stateChanged)
     Q_PROPERTY(double tick READ tick NOTIFY stateChanged)
@@ -42,7 +44,11 @@ public:
     bool finished() const { return game_.finished(); }
     QString title() const { return QString::fromStdString(game_.scenario().title); }
     QString description() const { return QString::fromStdString(game_.scenario().description); }
-    bool cards() const { return game_.scenario().kind == qp::MarketScenario::Kind::Cards; }
+    bool cards() const
+    {
+        return game_.scenario().kind == qp::MarketScenario::Kind::Cards || game_.scenario().kind == qp::MarketScenario::Kind::SignedCards;
+    }
+    QString fairRule() const { return QString::fromStdString(game_.scenario().fairRule); }
     double maxWidth() const { return game_.scenario().maxWidth; }
     double tick() const { return game_.scenario().tick; }
     int items() const { return game_.scenario().items; }

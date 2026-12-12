@@ -8,20 +8,27 @@
 namespace qp {
 
 // A market-making game in the style of trading interviews. The target is the sum of some hidden
-// items (dice or cards), revealed one per round. Each round you quote a bid and an ask no wider
+// items (dice, cards, coins or numbered balls), revealed one per round. Each round you quote a bid and an ask no wider
 // than the maximum width; then counterparties trade with you:
 //  - a sharp trader who already knows the next item, turns up most rounds and trades when your
 //    quote is off;
 //  - customers who trade at random, more often when your spread is tight.
 // At the end your position settles at the true sum.
 struct MarketScenario {
-    enum class Kind { Dice, Cards };
+    // Dice: six-sided. BigDice: n dice of one size (sides[0]). MixedDice: d4, d6, d8 and d12 in a shuffled order
+    // (sides per item). Coins: 10 for heads, 0 for tails. SignedCards: red cards +rank, black -rank. Urn: balls
+    // numbered 1 to urnSize, drawn without replacement.
+    enum class Kind { Dice, Cards, BigDice, MixedDice, Coins, SignedCards, Urn };
     Kind kind = Kind::Dice;
     int items = 8;
     std::string title;       // "Sum of 8 dice"
     std::string description; // rules for the target
+    std::string fairRule;    // how fair value is worked out, for the results
     double maxWidth = 3.0;
     double tick = 0.5;
+    double noise = 1.0;      // the sharp trader's error (standard deviation)
+    std::vector<int> sides;  // dice sizes: one for BigDice, one per item for MixedDice
+    int urnSize = 0;
 };
 
 struct MarketTrade {
@@ -60,6 +67,8 @@ public:
     double finalPnl() const { return pnlAt(trueValue()); }
     const std::vector<MarketRound>& history() const { return history_; }
     std::string itemName(int value) const;
+    // The label of item `index` as revealed: "4", "Q", "d8: 5", "+Q", "-7" (with a real minus sign).
+    std::string itemLabel(int index) const;
 
 private:
     double fairWith(int known) const;

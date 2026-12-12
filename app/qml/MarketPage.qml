@@ -145,12 +145,14 @@ Page {
                     Rectangle {
                         required property int index
                         readonly property bool shown: index < market.revealed.length
-                        width: 40
+                        // Wider for labels such as "d12: 11".
+                        width: Math.max(40, itemLabel.implicitWidth + 12)
                         height: market.cards ? 54 : 40
                         radius: market.cards ? 6 : 8
                         color: shown ? (market.cards ? Theme.paper : Theme.text) : Theme.surfaceHigh
                         border.color: shown ? "transparent" : Theme.border
                         Label {
+                            id: itemLabel
                             anchors.centerIn: parent
                             text: parent.shown ? market.revealed[parent.index] : "?"
                             color: parent.shown ? Theme.highlightInk : Theme.textMuted
@@ -340,10 +342,7 @@ Page {
                 title: "How fair value works"
                 Label {
                     Layout.fillWidth: true
-                    text: market.cards
-                          ? "Fair = revealed cards + hidden cards × the average of the cards left in the deck "
-                            + "(a full deck adds up to 364, so 7 per card on average)."
-                          : "Fair = revealed dice + 3.5 for every hidden die."
+                    text: market.fairRule
                     color: Theme.textMuted
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
