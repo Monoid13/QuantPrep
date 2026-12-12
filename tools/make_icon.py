@@ -2,7 +2,7 @@
 
 Usage: python3 tools/make_icon.py /path/to/DejaVuSans-Bold.ttf
 Writes Android launcher icons (legacy, round and adaptive) under app/android/res, the iOS icon under
-app/ios/Assets.xcassets and the desktop icon app/icons/icon.png.
+app/ios/Assets.xcassets, the desktop icon app/icons/icon.png and the Windows exe icon app/windows/icon.ico.
 """
 import os
 import sys
@@ -113,6 +113,11 @@ for name, scale in densities.items():
     save(blue_background(fg), "app", "android", "res", f"mipmap-{name}", "ic_launcher_background.png")
 
 save(full_icon(512), "app", "icons", "icon.png")
+
+# Windows: the exe's icon, several sizes in one .ico (see app/windows/QuantPrep.rc).
+ico_path = os.path.join(ROOT, "app", "windows", "icon.ico")
+os.makedirs(os.path.dirname(ico_path), exist_ok=True)
+full_icon(256).save(ico_path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 # iOS: one opaque, square 1024px icon; iOS rounds the corners itself.
 ios = blue_background(1024).convert("RGBA")
