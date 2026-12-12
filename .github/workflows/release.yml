@@ -83,6 +83,21 @@ jobs:
           fi
           echo "QT_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
+      # Resolve Maven Central artifacts through Google's mirror first; repo.maven.apache.org often rate-limits CI runners.
+      - name: Gradle mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories { maven { url mirror } }
+          }
+          allprojects {
+              buildscript { repositories { maven { url mirror } } }
+              repositories { maven { url mirror } }
+          }
+          GRADLE
+
       - name: Build APK
         run: |
           "$QT_ANDROID/bin/qt-cmake" -S . -B build-android \
