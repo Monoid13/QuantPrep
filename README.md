@@ -27,13 +27,13 @@ The first finish of the day is recorded (End finishes early, with the rest count
 day and random practice workouts are not. The streak counts consecutive days with a recorded workout and stays
 alive until the end of the day after the last one.
 
-**Review Mistakes.** Every wrong answer (not skips or near misses) in 80 in 8, Number Sequences, Probability & EV,
-Options Basics, Order Book and the Daily Workout is saved to a deck and brought back on a Leitner schedule: after
-1 day in box 1, 3 days in box 2 and 7 days in box 3. A right answer moves a card up a box, and a right answer from
-box 3 masters it; a wrong answer (or a skip) sends it back to box 1, and missing the same question again in a game
-does too. A review plays up to 20 due cards with the choices in a new order. When nothing is due, Practise early
-plays the cards due next without changing the schedule. Saving can be switched off, and the deck keeps up to 300
-cards.
+**Review Mistakes.** Every wrong answer (not skips or near misses) in 80 in 8, Number Sequences, Quick Estimates,
+Probability & EV, Stats Sprint, Options Basics, Order Book and the Daily Workout is saved to a deck and brought back
+on a Leitner schedule: after 1 day in box 1, 3 days in box 2 and 7 days in box 3. A right answer moves a card up a
+box, and a right answer from box 3 masters it; a wrong answer (or a skip) sends it back to box 1, and missing the
+same question again in a game does too. A review plays up to 20 due cards with the choices in a new order. When
+nothing is due, Practise early plays the cards due next without changing the schedule. Saving can be switched off,
+and the deck keeps up to 300 cards.
 
 **Zetamac Arithmetic.** The classic 120-second speed drill. Addition, subtraction, multiplication and division
 with configurable operand ranges and duration. There is no submit button: the next problem appears as soon as you
@@ -54,6 +54,14 @@ sequences, Fibonacci-style recurrences, alternating operations, shifted squares 
 primes or double each time, geometric and halving sequences, primes, digit sums, Collatz and more: 25 rules, each at
 most once a paper. Results show each rule.
 
+**Quick Estimates.** Three minutes of rough mental maths: type an estimate and press OK. Within 5% of the exact answer
+scores a point, within 15% half a point, and every answer (or skip) moves straight on. Thirteen kinds of problem in
+three levels, with awkward numbers on purpose: two- by three-digit products, division, percentages and decimals
+first; then three-digit products, long division, ratios as a percentage, triple products and square roots; then
+dividing by a decimal, chains like a × b ÷ c, compound growth (P × 1.07¹⁰) and four-digit products in millions.
+Results show points, average error, how each kind went, and every miss with the exact answer, the 5% band and a
+shortcut. Wrong answers go to Review Mistakes.
+
 **Probability & EV.** 12 questions in 8 minutes with fresh numbers each time, half of each kind, from 40 kinds of
 question (20 exact, 20 estimates), none twice in a set. Exact
 questions have clean answers to give to one decimal place: dice totals, coin-pattern waiting times, reroll games,
@@ -62,6 +70,14 @@ questions have messy answers where close is enough: at least one six, birthdays,
 Bayes with rates, aces in a hand, biased gambler's ruin, the expected maximum, runs of heads, matching hats and
 more. A sensible estimate gets full marks: within 20% of the answer (at least 5 percentage points) or 10% of a
 value scores 2, within 40% (10 points) or 25% scores 1. Every answer comes with the working.
+
+**Stats Sprint.** 20 multiple-choice statistics questions in 10 minutes, getting harder in three steps: means,
+medians, variance and SD (population and sample); then combining variables (SD of a sum, a difference, a mean, a
+two-asset portfolio), correlation and regression (slope, R², covariance, beta, predictions), the normal curve by
+68-95-99.7, and the binomial, Poisson, uniform, exponential and geometric distributions; then confidence intervals,
+sample sizes and standard errors, and annualising volatility and Sharpe ratios with √252 ≈ 16. 42 templates, none
+twice in a paper; the wrong answers come from named mistakes such as adding SDs instead of variances. Results go
+through every mistake with the working.
 
 **Market Making.** The trading-interview game. Quote a bid and an ask on a hidden total (the sum of some dice,
 cards, coins worth 10 a head, red-minus-black cards or numbered balls from an urn: seven kinds of game), within a
@@ -115,6 +131,14 @@ bands with a tap. It gets busier every minute: a third gauge and harder sums in 
 sudden jumps in the last, plus flashing letters where you tap ALERT only for your target letter. Points are lost for
 wrong or slow answers, every second a gauge spends out of its band, needless taps and wrong alerts. Results show
 accuracy and reaction times for each task and how the score moved every 15 seconds.
+
+**Pattern Matrix.** 15 picture puzzles in 10 minutes, like the abstract-reasoning tests in online assessments: a
+3 × 3 grid of figures with the last one missing, to pick from five. A figure has a shape, a number of copies, a fill
+and a colour (and a triangle a direction); one, two or three of them follow a rule along the rows or down the
+columns: the same along each row or column, one of each in every row and column, going up or down by one, turning
+90° at a time, or the third being the sum of the first two. Five puzzles at each level, and a solver makes sure
+each has exactly one answer. Results show the score by level and every miss with the answer filled in and its
+rules. These puzzles don't go to Review Mistakes.
 
 **Balloon Risk.** A risk-taking game like the ones in trading-firm assessments. Pump ten balloons for points and
 bank before they pop: a popped balloon loses everything in it. A balloon starts at size 0 and every pump adds 1
@@ -191,13 +215,13 @@ The layout adapts to the device:
 ```
 poker/           Hold'em engine: table, hand evaluator, equity, bots, coach, drills, course (no Qt dependency)
 core/            Portable C++17 logic (no Qt dependency)
-  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, options, betting, multitask,
-                       orderbook, fermi, random, calendar, drill, leitner, workout
+  include/quantcore/   arithmetic (Zetamac), rational, answer_check, highlights, estimation, statistics, options,
+                       betting, multitask, matrix, orderbook, fermi, random, calendar, drill, leitner, workout
 tests/           Unit tests for the engines (CTest)
 app/
   src/           Qt controllers exposed to QML (ZetamacGame, QuestionBank, StatsStore, DeviceInsets,
-                 PokerData, PokerGame, PokerDrill, OptionsGame, BettingGame,
-                 MultitaskGame, OrderBookGame, FermiMarkets, DrillRunner, DailyWorkout,
+                 PokerData, PokerGame, PokerDrill, EstimationGame, StatsSprintGame, OptionsGame,
+                 BettingGame, MultitaskGame, MatrixGame, OrderBookGame, FermiMarkets, DrillRunner, DailyWorkout,
                  MistakeDeck, ReviewSession)
   qml/           User interface
   data/questions.json  Bundled question bank
