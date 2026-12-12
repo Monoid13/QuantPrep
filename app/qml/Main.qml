@@ -28,8 +28,24 @@ ApplicationWindow {
 
     Component.onCompleted: DeviceInsets.attach(window)
 
+    // The tabs of the bottom navigation bar; each is the root page of the stack while it is selected
+    // (Practice is the home page below).
+    readonly property var tabs: [
+        { name: "Practice", glyph: "▦" },
+        { name: "Study", glyph: "?", page: "QuestionBankPage" },
+        { name: "Progress", glyph: "↗", page: "StatsPage" }
+    ]
+    property int currentTab: 0
+
     function openPage(name, properties) {
         stack.push(Qt.resolvedUrl(name + ".qml"), properties || {})
+    }
+
+    function selectTab(index) {
+        if (index === currentTab && stack.depth === 1)
+            return
+        currentTab = index
+        stack.replace(null, index === 0 ? homePage : Qt.resolvedUrl(tabs[index].page + ".qml"), {}, StackView.Immediate)
     }
 
     function goBack() {
@@ -38,11 +54,14 @@ ApplicationWindow {
             return
         if (stack.depth > 1)
             stack.pop()
+        else if (currentTab !== 0)
+            selectTab(0)
     }
 
     // Android's system back button arrives as a close request: navigate back instead of exiting.
+    // From Study or Progress it goes to Practice first.
     onClosing: (close) => {
-        if (Qt.platform.os === "android" && stack.depth > 1) {
+        if (Qt.platform.os === "android" && (stack.depth > 1 || currentTab !== 0)) {
             close.accepted = false
             goBack()
         }
@@ -85,11 +104,33 @@ ApplicationWindow {
 
     StackView {
         id: stack
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: navBar.visible ? navBar.top : parent.bottom
         // Keep content above the navigation / gesture bar.
-        anchors.bottomMargin: DeviceInsets.bottom
+        anchors.bottomMargin: navBar.visible ? 0 : DeviceInsets.bottom
         anchors.leftMargin: DeviceInsets.left
         anchors.rightMargin: DeviceInsets.right
-        initialItem: HomePage {}
+        initialItem: homePage
+    }
+
+    // The stack owns pages made from a component, so switching tabs frees them.
+    Component {
+        id: homePage
+        HomePage {}
+    }
+
+    // Shown on the three top-level pages only; pages opened from them get the whole height.
+    NavigationBar {
+        id: navBar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        visible: stack.depth === 1
+        barHeight: window.height < 520 ? 64 : 80
+        tabs: window.tabs
+        currentIndex: window.currentTab
+        onSelected: (index) => window.selectTab(index)
     }
 }

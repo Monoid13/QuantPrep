@@ -130,7 +130,8 @@ Page {
                             }
                         }
                         Label {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
                             text: modelData.label
                             color: modelData.today ? Theme.text : Theme.textMuted
                             font.pixelSize: 12

@@ -20,6 +20,8 @@ set(QUANTPREP_QML_FILES
     qml/ImportPage.qml
     qml/StatsPage.qml
     qml/GameCard.qml
+    qml/AppIcon.qml
+    qml/NavigationBar.qml
     qml/NumericKeypad.qml
     qml/KeypadButton.qml
     qml/TimerBar.qml
