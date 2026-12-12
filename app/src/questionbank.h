@@ -127,6 +127,8 @@ public:
 
     // Returns an empty string on success, otherwise a validation message.
     Q_INVOKABLE QString addQuestion(const QVariantMap& fields);
+    // The id of the question the last successful addQuestion() created.
+    Q_INVOKABLE QString lastAddedId() const { return lastAddedId_; }
     Q_INVOKABLE QString updateQuestion(const QString& id, const QVariantMap& fields);
     // Deletes any question, with its notes and highlights.
     Q_INVOKABLE bool removeQuestion(const QString& id);
@@ -156,6 +158,12 @@ public:
     // folder, upright and at most 2048 px on its longer side. Returns an error message, or "".
     Q_INVOKABLE QString addPhoto(const QString& id, const QUrl& source);
     Q_INVOKABLE void removePhoto(const QString& id, const QUrl& photo);
+    // For a question that is not saved yet: copies the image into a pending folder in the app's data
+    // (picker URLs can stop working later) and returns { url, error }. Pass the url to addPhoto() once the
+    // question exists, which moves the file into the photos folder, or to discardStagedPhoto(). Anything
+    // left pending is deleted the next time the app starts, and backups leave the pending folder out.
+    Q_INVOKABLE QVariantMap stagePhoto(const QUrl& source);
+    Q_INVOKABLE void discardStagedPhoto(const QUrl& photo);
     // A file path the camera can save a new capture to.
     Q_INVOKABLE QString newCapturePath() const;
     bool cameraSupported() const;
@@ -192,6 +200,8 @@ private:
     void recordChanged(const QString& id, const QVector<int>& roles);
     QString dataDir() const;
     QString photosDir() const;
+    QString pendingDir() const;
+    void removeCapture(const QUrl& source) const;
 
     QVector<QuestionItem> items_;
     QVector<int> visible_;
@@ -202,4 +212,5 @@ private:
     QString difficultyFilter_;
     QString statusFilter_;
     int revision_ = 0;
+    QString lastAddedId_;
 };

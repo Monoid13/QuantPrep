@@ -42,6 +42,52 @@ QStringList splitAccept(const QString& text)
     return out;
 }
 
+// A file name in dir that is not taken yet: stem.suffix, or stem-2.suffix, stem-3.suffix, ...
+// (two photos added in the same millisecond must not share a file).
+QString freeFileName(const QString& dir, const QString& stem, const QString& suffix)
+{
+    QString name = stem + QLatin1Char('.') + suffix;
+    for (int n = 2; QFileInfo::exists(dir + QLatin1Char('/') + name); ++n)
+        name = stem + QStringLiteral("-%1.").arg(n) + suffix;
+    return name;
+}
+
+// Copies an image (a file or content URL from the picker, or a camera capture) into dir, upright and at
+// most 2048 px on its longer side. Returns the new file's name, or an empty string with *error set.
+QString storeImage(const QUrl& source, const QString& dir, const QString& stem, QString* error)
+{
+    // Pickers on Android hand back content:// URLs, which QFile and QImageReader can open as strings.
+    const QString path = source.isLocalFile() ? source.toLocalFile() : source.toString();
+    QImageReader reader(path);
+    reader.setAutoTransform(true); // apply the camera's EXIF rotation once, so the stored image is upright
+    QImage image = reader.read();
+    if (!image.isNull()) {
+        constexpr int kMaxSide = 2048;
+        if (std::max(image.width(), image.height()) > kMaxSide)
+            image = image.scaled(kMaxSide, kMaxSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const QString name = freeFileName(dir, stem, QStringLiteral("jpg"));
+        if (!image.save(dir + QLatin1Char('/') + name, "JPG", 88)) {
+            *error = QStringLiteral("Could not save the photo.");
+            return {};
+        }
+        return name;
+    }
+    // Not an image Qt can decode (HEIC on some phones): keep the original file as it is.
+    const QString suffix = QFileInfo(source.fileName()).suffix().toLower();
+    const QString name = freeFileName(dir, stem, suffix.isEmpty() ? QStringLiteral("jpg") : suffix);
+    if (!QFile::copy(path, dir + QLatin1Char('/') + name)) {
+        *error = QStringLiteral("Could not read that image.");
+        return {};
+    }
+    return name;
+}
+
+// True when url is a file directly inside dir.
+bool isFileIn(const QUrl& url, const QString& dir)
+{
+    return url.isLocalFile() && QFileInfo(url.toLocalFile()).absolutePath() == QFileInfo(dir).absoluteFilePath();
+}
+
 std::vector<qp::HighlightSpan> toSpans(const QVector<StoredHighlight>& stored)
 {
     std::vector<qp::HighlightSpan> spans;
@@ -71,6 +117,8 @@ int QuestionRecord::highlightCount() const
 QuestionBank::QuestionBank(QObject* parent)
     : QAbstractListModel(parent)
 {
+    // Images picked for a question that was never saved (the app closed on the Add question page).
+    QDir(dataDir() + QStringLiteral("/pending-photos")).removeRecursively();
     reload();
 }
 
@@ -84,6 +132,13 @@ QString QuestionBank::dataDir() const
 QString QuestionBank::photosDir() const
 {
     const QString dir = dataDir() + QStringLiteral("/photos");
+    QDir().mkpath(dir);
+    return dir;
+}
+
+QString QuestionBank::pendingDir() const
+{
+    const QString dir = dataDir() + QStringLiteral("/pending-photos");
     QDir().mkpath(dir);
     return dir;
 }
@@ -115,46 +170,52 @@ QString QuestionBank::addPhoto(const QString& id, const QUrl& source)
 {
     if (indexOf(id) < 0)
         return QStringLiteral("Question not found.");
-    // Pickers on Android hand back content:// URLs, which QFile and QImageReader can open as strings.
-    const QString path = source.isLocalFile() ? source.toLocalFile() : source.toString();
     const QString dir = photosDir();
     const QString stem = QStringLiteral("q-%1-%2")
                              .arg(QString::fromLatin1(QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha1).toHex().left(10)))
                              .arg(QDateTime::currentMSecsSinceEpoch());
-    // Two photos added in the same millisecond must not share a file: add a counter until the name is free.
-    auto freeName = [&](const QString& suffix) {
-        QString name = stem + QLatin1Char('.') + suffix;
-        for (int n = 2; QFileInfo::exists(dir + QLatin1Char('/') + name); ++n)
-            name = stem + QStringLiteral("-%1.").arg(n) + suffix;
-        return name;
-    };
-
-    QImageReader reader(path);
-    reader.setAutoTransform(true); // apply the camera's EXIF rotation once, so the stored image is upright
-    QImage image = reader.read();
     QString name;
-    if (!image.isNull()) {
-        constexpr int kMaxSide = 2048;
-        if (std::max(image.width(), image.height()) > kMaxSide)
-            image = image.scaled(kMaxSide, kMaxSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        name = freeName(QStringLiteral("jpg"));
-        if (!image.save(dir + QLatin1Char('/') + name, "JPG", 88))
+    if (isFileIn(source, pendingDir())) {
+        // Already copied in by stagePhoto(): move it across as it is.
+        const QFileInfo staged(source.toLocalFile());
+        name = freeFileName(dir, stem, staged.suffix().isEmpty() ? QStringLiteral("jpg") : staged.suffix());
+        if (!QFile::rename(staged.absoluteFilePath(), dir + QLatin1Char('/') + name))
             return QStringLiteral("Could not save the photo.");
     } else {
-        // Not an image Qt can decode (HEIC on some phones): keep the original file as it is.
-        const QString suffix = QFileInfo(source.fileName()).suffix().toLower();
-        name = freeName(suffix.isEmpty() ? QStringLiteral("jpg") : suffix);
-        if (!QFile::copy(path, dir + QLatin1Char('/') + name))
-            return QStringLiteral("Could not read that image.");
+        QString error;
+        name = storeImage(source, dir, stem, &error);
+        if (name.isEmpty())
+            return error;
+        removeCapture(source);
     }
-    // A camera capture was only a temporary file in the photos folder.
-    if (source.isLocalFile() && QFileInfo(path).absolutePath() == QFileInfo(dir).absoluteFilePath()
-        && QFileInfo(path).fileName().startsWith(QLatin1String("capture-")))
-        QFile::remove(path);
 
     records_[id].photos << name;
     recordChanged(id, {PhotoCountRole});
     return {};
+}
+
+QVariantMap QuestionBank::stagePhoto(const QUrl& source)
+{
+    const QString dir = pendingDir();
+    QString error;
+    const QString name = storeImage(source, dir, QStringLiteral("pending-%1").arg(QDateTime::currentMSecsSinceEpoch()), &error);
+    if (name.isEmpty())
+        return {{QStringLiteral("error"), error}};
+    removeCapture(source);
+    return {{QStringLiteral("url"), QUrl::fromLocalFile(dir + QLatin1Char('/') + name)}, {QStringLiteral("error"), QString()}};
+}
+
+void QuestionBank::discardStagedPhoto(const QUrl& photo)
+{
+    if (isFileIn(photo, pendingDir()))
+        QFile::remove(photo.toLocalFile());
+}
+
+void QuestionBank::removeCapture(const QUrl& source) const
+{
+    // A camera capture was only a temporary file in the photos folder.
+    if (isFileIn(source, photosDir()) && source.fileName().startsWith(QLatin1String("capture-")))
+        QFile::remove(source.toLocalFile());
 }
 
 void QuestionBank::removePhoto(const QString& id, const QUrl& photo)
@@ -639,6 +700,7 @@ QString QuestionBank::addQuestion(const QVariantMap& fields)
     if (indexOf(q.id) >= 0)
         return QStringLiteral("This question is already in the bank.");
     items_.push_back(q);
+    lastAddedId_ = q.id;
     saveUserQuestions();
     rebuild();
     return {};
