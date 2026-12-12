@@ -7,7 +7,7 @@ import QuantPrep
 Page {
     id: page
     title: "Review Mistakes"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var deck: MistakeDeck.revision >= 0 ? MistakeDeck.summary(StatsStore.today) : ({})
     readonly property bool inGame: session.running

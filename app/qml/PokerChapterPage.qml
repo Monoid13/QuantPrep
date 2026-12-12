@@ -8,7 +8,7 @@ import QuantPrep
 Page {
     id: page
     property int chapterIndex: 0
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var chapters: PokerData.course()
     readonly property var chapter: chapters[chapterIndex] || ({ blocks: [] })

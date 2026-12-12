@@ -7,7 +7,7 @@ import QuantPrep
 Page {
     id: page
     title: "ETF Arbitrage"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property bool newBest: false
     property string message: ""

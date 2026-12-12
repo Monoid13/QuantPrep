@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Question Bank"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var difficulties: ["Easy", "Medium", "Hard"]
     readonly property var statuses: [["", "Any status"], ["new", "Unattempted"], ["solved", "Solved"],

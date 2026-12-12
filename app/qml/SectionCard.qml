@@ -11,7 +11,11 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: column.implicitHeight + 32
     radius: Theme.radius
-    color: Theme.surface
+    // A gentle tonal fade from the top gives the card a little lift without a shadow.
+    gradient: Gradient {
+        GradientStop { position: 0; color: Theme.surfaceTop }
+        GradientStop { position: Math.min(1, 120 / Math.max(1, card.height)); color: Theme.surface }
+    }
     border.color: Theme.border
 
     ColumnLayout {
@@ -26,9 +30,9 @@ Rectangle {
             visible: card.title !== ""
             text: card.title
             color: Theme.textMuted
-            font.pixelSize: 12
+            font.pixelSize: Theme.fontLabel
             font.bold: true
-            font.letterSpacing: 1.2
+            font.letterSpacing: Theme.labelSpacing
             font.capitalization: Font.AllUppercase
         }
     }

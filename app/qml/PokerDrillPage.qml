@@ -8,7 +8,7 @@ Page {
     id: page
     property string kind: "preflop"
     title: "Drill"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var q: drill.question
     readonly property var r: drill.result

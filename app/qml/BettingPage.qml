@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Edge & Sizing"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property string statsKey: "betting"
     readonly property int shotSeconds: 20

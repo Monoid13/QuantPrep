@@ -42,11 +42,14 @@ Flow {
                 color: chip.selected ? Theme.tint(Theme.accent, 0.18) : (chip.down ? Theme.surfaceHigh : "transparent")
                 border.width: 1
                 border.color: chip.selected ? Theme.tint(Theme.accent, 0.5) : Theme.border
+                Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
+                Behavior on border.color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
             }
             contentItem: Label {
                 id: chipLabel
                 text: (chip.selected ? "✓ " : "") + chip.modelData
                 color: chip.selected ? Theme.accent : Theme.text
+                Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
                 font.pixelSize: Theme.fontBody
                 font.bold: chip.selected
                 horizontalAlignment: Text.AlignHCenter

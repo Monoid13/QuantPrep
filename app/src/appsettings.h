@@ -15,6 +15,8 @@ class AppSettings : public QObject {
 
     // Ask before Back leaves a running round (on by default).
     Q_PROPERTY(bool confirmQuit READ confirmQuit WRITE setConfirmQuit NOTIFY confirmQuitChanged)
+    // Turn off decorative animations: page transitions, count-ups, selection fades (off by default).
+    Q_PROPERTY(bool reduceMotion READ reduceMotion WRITE setReduceMotion NOTIFY reduceMotionChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
 
 public:
@@ -23,6 +25,8 @@ public:
 
     bool confirmQuit() const { return confirmQuit_; }
     void setConfirmQuit(bool on);
+    bool reduceMotion() const { return reduceMotion_; }
+    void setReduceMotion(bool on);
     QString version() const;
 
     // Reads the settings again (after a backup is restored).
@@ -30,9 +34,11 @@ public:
 
 signals:
     void confirmQuitChanged();
+    void reduceMotionChanged();
 
 private:
     explicit AppSettings(QObject* parent = nullptr);
 
     bool confirmQuit_ = true;
+    bool reduceMotion_ = false;
 };

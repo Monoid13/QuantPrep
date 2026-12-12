@@ -9,7 +9,7 @@ import QuantPrep
 Page {
     id: page
     title: "Hold'em"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var st: game.state
     readonly property var seats: st.seats || []

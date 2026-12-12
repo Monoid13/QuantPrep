@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Learn poker"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property var chapters: PokerData.revision >= 0 ? PokerData.course() : []
 

@@ -50,6 +50,7 @@ Rectangle {
                         bottomRightRadius: segment.index === segmented.model.length - 1 ? Math.max(0, height / 2) : 0
                         color: segment.selected ? Theme.tint(Theme.accent, 0.18)
                                                 : segment.down ? Theme.surfaceHigh : "transparent"
+                        Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
                     }
                     Rectangle {
                         visible: segment.index > 0
@@ -61,6 +62,7 @@ Rectangle {
                 contentItem: Label {
                     text: (segment.selected ? "✓ " : "") + segment.modelData
                     color: segment.selected ? Theme.accent : Theme.text
+                    Behavior on color { enabled: Theme.animate; ColorAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
                     font.pixelSize: Theme.fontBody
                     font.bold: segment.selected
                     horizontalAlignment: Text.AlignHCenter

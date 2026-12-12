@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Import & export"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property string message: ""
 

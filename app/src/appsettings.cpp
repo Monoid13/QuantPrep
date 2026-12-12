@@ -5,6 +5,7 @@
 
 namespace {
 const QString kConfirmQuitKey = QStringLiteral("app/confirmQuit");
+const QString kReduceMotionKey = QStringLiteral("app/reduceMotion");
 } // namespace
 
 AppSettings* AppSettings::instance()
@@ -23,7 +24,9 @@ AppSettings* AppSettings::create(QQmlEngine*, QJSEngine*)
 AppSettings::AppSettings(QObject* parent)
     : QObject(parent)
 {
-    confirmQuit_ = QSettings().value(kConfirmQuitKey, true).toBool();
+    const QSettings s;
+    confirmQuit_ = s.value(kConfirmQuitKey, true).toBool();
+    reduceMotion_ = s.value(kReduceMotionKey, false).toBool();
 }
 
 void AppSettings::setConfirmQuit(bool on)
@@ -35,6 +38,15 @@ void AppSettings::setConfirmQuit(bool on)
     emit confirmQuitChanged();
 }
 
+void AppSettings::setReduceMotion(bool on)
+{
+    if (on == reduceMotion_)
+        return;
+    reduceMotion_ = on;
+    QSettings().setValue(kReduceMotionKey, on);
+    emit reduceMotionChanged();
+}
+
 QString AppSettings::version() const
 {
     return QStringLiteral(QUANTPREP_VERSION);
@@ -42,9 +54,15 @@ QString AppSettings::version() const
 
 void AppSettings::reload()
 {
-    const bool on = QSettings().value(kConfirmQuitKey, true).toBool();
+    const QSettings s;
+    const bool on = s.value(kConfirmQuitKey, true).toBool();
     if (on != confirmQuit_) {
         confirmQuit_ = on;
         emit confirmQuitChanged();
+    }
+    const bool still = s.value(kReduceMotionKey, false).toBool();
+    if (still != reduceMotion_) {
+        reduceMotion_ = still;
+        emit reduceMotionChanged();
     }
 }

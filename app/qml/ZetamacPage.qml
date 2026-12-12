@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Zetamac Arithmetic"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property bool newBest: false
     readonly property bool inGame: game.running

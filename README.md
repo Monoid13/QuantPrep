@@ -192,6 +192,8 @@ The poker engine comes from the Hold'em Lab project and lives in `poker/` as a p
 round, whether wrong answers are saved for Review Mistakes, a Reset for each game's scores on its own (Daily Workout's
 also resets the streak), backups, resetting all statistics, and the app version.
 
+**Look and feel.** A calm dark Material 3 look with a soft tonal glow at the top of each page, shaded app icons, game set-ups tinted in the game's colour, and short (under 200 ms) page transitions, score count-ups and selection fades; Settings › Display › Reduce motion turns all of these animations off.
+
 **Back up & restore.** In Settings › Data, Export backup saves everything in one `.json` file: your questions,
 notes, highlights, solved and review marks, photos, game scores, daily workouts, the mistake deck, poker history and
 settings. Import backup restores

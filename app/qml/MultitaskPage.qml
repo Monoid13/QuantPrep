@@ -6,7 +6,7 @@ import QuantPrep
 Page {
     id: page
     title: "Split Focus"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property string statsKey: "multitask"
     property bool newBest: false

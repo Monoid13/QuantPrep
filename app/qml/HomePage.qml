@@ -8,7 +8,7 @@ import QuantPrep
 Page {
     id: page
     title: "Toilet Trading"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     readonly property real columnWidth: Math.min(width - Theme.gutter * 2, Theme.maxContentWidth)
     // Four icons across a phone (cells of 72 px or more), more on wider screens.
@@ -158,11 +158,24 @@ Page {
         return ""
     }
 
-    component SectionLabel: Label {
-        color: Theme.textMuted
-        font.pixelSize: 12
-        font.bold: true
-        font.letterSpacing: 1.2
+    // A launcher section's heading: a short accent bar, then the name in small capitals.
+    component SectionLabel: Row {
+        property alias text: sectionText.text
+        spacing: 8
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 3
+            height: 12
+            radius: 1.5
+            color: Theme.accent
+        }
+        Label {
+            id: sectionText
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontLabel
+            font.bold: true
+            font.letterSpacing: Theme.labelSpacing
+        }
     }
 
     // One icon in the launcher grid: tap to open, touch and hold for details.
@@ -178,7 +191,7 @@ Page {
             radius: 16
             color: Theme.surfaceHigh
             opacity: cellArea.pressed ? 0.8 : 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
         }
 
         Column {
@@ -196,8 +209,8 @@ Page {
                 badge: page.badgeFor(cell.modelData.key)
                 badgeColor: cell.modelData.key === "daily" ? Theme.accent : Theme.danger
                 badgeTextColor: cell.modelData.key === "daily" ? Theme.accentText : Theme.highlightInk
-                scale: cellArea.pressed ? 0.92 : 1
-                Behavior on scale { NumberAnimation { duration: 120 } }
+                scale: cellArea.pressed ? 0.96 : 1
+                Behavior on scale { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
             }
             Label {
                 width: parent.width
@@ -238,8 +251,13 @@ Page {
                 Layout.fillWidth: true
                 implicitHeight: dailyColumn.implicitHeight + 28
                 radius: Theme.radiusLarge
-                color: dailyArea.pressed ? Theme.surfaceHigh : Theme.surface
-                border.color: Theme.border
+                // Today's card carries a soft accent glow from its left edge.
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.tint(dailyArea.pressed ? Theme.surfaceHigh : Theme.surface, Theme.tint(Theme.accent, 0.10)) }
+                    GradientStop { position: 0.7; color: dailyArea.pressed ? Theme.surfaceHigh : Theme.surface }
+                }
+                border.color: Theme.tint(Theme.accent, 0.28)
 
                 MouseArea {
                     id: dailyArea
@@ -274,8 +292,9 @@ Page {
                                 Layout.fillWidth: true
                                 text: "Daily Workout"
                                 color: Theme.text
-                                font.pixelSize: 16
+                                font.pixelSize: Theme.fontTitle
                                 font.bold: true
+                                font.letterSpacing: Theme.headingSpacing
                                 elide: Text.ElideRight
                             }
                             Label {
@@ -325,6 +344,7 @@ Page {
                         Repeater {
                             model: page.daily.week
                             ColumnLayout {
+                                id: dayCell
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: 3
@@ -336,6 +356,14 @@ Page {
                                     color: modelData.done ? Theme.accent : "transparent"
                                     border.width: modelData.today ? 2 : 1
                                     border.color: modelData.today || modelData.done ? Theme.accent : Theme.border
+                                    Label {
+                                        anchors.centerIn: parent
+                                        visible: dayCell.modelData.done
+                                        text: "✓"
+                                        color: Theme.accentText
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                    }
                                 }
                                 Label {
                                     Layout.fillWidth: true
@@ -358,7 +386,10 @@ Page {
                 Layout.preferredWidth: page.stackedReview ? 210 : page.wide ? Math.round((page.columnWidth - 12) * 0.44) : -1
                 implicitHeight: 64
                 radius: Theme.radiusLarge
-                color: reviewArea.pressed ? Theme.surfaceHigh : Theme.surface
+                gradient: Gradient {
+                    GradientStop { position: 0; color: reviewArea.pressed ? Theme.surfaceHigh : Theme.surfaceTop }
+                    GradientStop { position: 1; color: reviewArea.pressed ? Theme.surfaceHigh : Theme.surface }
+                }
                 border.color: Theme.border
 
                 MouseArea {
@@ -394,6 +425,7 @@ Page {
                             color: Theme.text
                             font.pixelSize: 15
                             font.bold: true
+                            font.letterSpacing: Theme.headingSpacing
                             elide: Text.ElideRight
                         }
                         Label {
@@ -494,10 +526,10 @@ Page {
         padding: 0
 
         enter: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 150 }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.motionMedium; easing.type: Easing.OutCubic }
         }
         exit: Transition {
-            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 }
+            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.motionFast; easing.type: Easing.OutCubic }
         }
 
         background: Rectangle {

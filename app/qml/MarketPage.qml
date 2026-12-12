@@ -7,7 +7,7 @@ import QuantPrep
 Page {
     id: page
     title: "Market Making"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property bool newBest: false
     property real bid: 0

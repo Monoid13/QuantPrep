@@ -59,9 +59,25 @@ Canvas {
             ctx.setLineDash([])
         }
         for (const s of series) {
+            // A soft wash under the line, fading to nothing at the bottom.
+            if (s.values.length > 1) {
+                const c = Qt.lighter(s.color, 1)
+                const rgb = Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255)
+                const wash = ctx.createLinearGradient(0, pad, 0, pad + h)
+                wash.addColorStop(0, "rgba(" + rgb + "," + (series.length > 1 ? 0.08 : 0.16) + ")")
+                wash.addColorStop(1, "rgba(" + rgb + ",0)")
+                ctx.fillStyle = wash
+                ctx.beginPath()
+                ctx.moveTo(x(0), pad + h)
+                s.values.forEach((v, i) => ctx.lineTo(x(i), y(v)))
+                ctx.lineTo(x(s.values.length - 1), pad + h)
+                ctx.closePath()
+                ctx.fill()
+            }
             ctx.strokeStyle = s.color
             ctx.fillStyle = s.color
             ctx.lineWidth = 2.5
+            ctx.lineJoin = "round"
             ctx.beginPath()
             s.values.forEach((v, i) => i === 0 ? ctx.moveTo(x(i), y(v)) : ctx.lineTo(x(i), y(v)))
             ctx.stroke()

@@ -8,7 +8,7 @@ import QuantPrep
 Page {
     id: page
     title: "Memory"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     property string mode: "grid"   // "grid" or "digits"
     property string phase: "setup" // "setup", "show", "recall", "feedback", "over"

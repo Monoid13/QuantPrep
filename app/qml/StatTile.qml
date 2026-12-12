@@ -11,8 +11,11 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: 64
     implicitWidth: 90
-    radius: 12
-    color: Theme.surface
+    radius: Theme.radiusSmall
+    gradient: Gradient {
+        GradientStop { position: 0; color: Theme.surfaceTop }
+        GradientStop { position: 1; color: Theme.surface }
+    }
     border.color: Theme.border
 
     ColumnLayout {
@@ -26,6 +29,7 @@ Rectangle {
             color: tile.valueColor
             font.pixelSize: 20
             font.bold: true
+            font.letterSpacing: Theme.headingSpacing
             elide: Text.ElideRight
         }
         Label {

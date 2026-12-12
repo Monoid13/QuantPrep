@@ -9,7 +9,7 @@ import QuantPrep
 Page {
     id: page
     title: "Settings"
-    background: Rectangle { color: Theme.background }
+    background: PageBackground {}
 
     // Games that record scores, in launcher order.
     readonly property var scoredGames: GameCatalog.games.filter(g => g.statsKeys.length > 0)
@@ -175,6 +175,23 @@ Page {
             Label {
                 Layout.fillWidth: true
                 text: "They come back in Review Mistakes after 1, 3 and 7 days."
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontBodySmall
+                wrapMode: Text.WordWrap
+            }
+        }
+
+        SectionCard {
+            title: "Display"
+            Switch {
+                Layout.fillWidth: true
+                text: "Reduce motion"
+                checked: AppSettings.reduceMotion
+                onToggled: AppSettings.reduceMotion = checked
+            }
+            Label {
+                Layout.fillWidth: true
+                text: "Pages switch instantly and scores show straight away, without transitions or count-ups."
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontBodySmall
                 wrapMode: Text.WordWrap
